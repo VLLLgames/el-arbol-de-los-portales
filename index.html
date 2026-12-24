@@ -870,6 +870,17 @@ function animChar(ch, st, dt) {
 
 const P = { pos: V3(0, 0, 0), vel: V3(0, 0, 0), onGround: false, plat: null, crouch: false, swim: false, jumps: 0, facing: Math.PI, o2: 1, lastSafe: V3(0, 0, 0), safeT: 0, height: 1.8, glide: false, hp: 100, maxHp: 100, lavaT: 0, invul: 0, lastHurt: -99, knockT: 0, atkCD: 0, swing: 0 };
 const hero = makeCharacter({ skin: 0xf1c27d, shirt: 0x2f80ed, pants: 0x37474f, shoe: 0x333333, hair: 0x5a3825 });
+// dibujo de caballo de ajedrez en la camiseta (se desbloquea al entrar en el búnker del ajedrez)
+const camisetaCaballo = (() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
+  const caballo = () => { g.beginPath(); g.moveTo(34, 112); g.lineTo(94, 112); g.lineTo(90, 98); g.lineTo(80, 94); g.bezierCurveTo(84, 74, 96, 58, 94, 38); g.bezierCurveTo(92, 22, 78, 12, 62, 12); g.lineTo(56, 4); g.lineTo(50, 16); g.bezierCurveTo(38, 22, 28, 36, 22, 52); g.lineTo(18, 62); g.bezierCurveTo(20, 70, 28, 72, 34, 66); g.lineTo(44, 60); g.bezierCurveTo(50, 58, 56, 56, 58, 52); g.bezierCurveTo(56, 66, 44, 80, 46, 94); g.lineTo(38, 98); g.closePath(); };
+  g.lineJoin = 'round'; caballo(); g.fillStyle = '#ffffff'; g.fill(); g.lineWidth = 7; g.strokeStyle = '#111111'; g.stroke();
+  g.fillStyle = '#111111'; g.beginPath(); g.arc(60, 32, 5, 0, Math.PI * 2); g.fill(); // ojo
+  g.fillStyle = '#ffc83d'; g.fillRect(30, 104, 68, 9); // base dorada
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.28), new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.8, alphaTest: 0.1 }));
+  m.position.set(0, 1.3, 0.2); m.visible = false; hero.upper.add(m); return m;
+})();
 scene.add(hero.root);
 P.zoom = false; P.useCD = 0;
 const sword = new THREE.Group(); sword.position.set(0, -0.66, 0.02); hero.arms[1].add(sword);
@@ -882,7 +893,7 @@ sword.traverse(o => { if (o.isMesh) o.castShadow = true; });
 const swordHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.dot, color: 0xffe082, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false })); swordHalo.scale.setScalar(1.3); swordHalo.position.z = 0.55; swordHalo.visible = false; sword.add(swordHalo);
 function applyEquip() {
   const o = save.owned;
-  hero.cape.visible = !!o.capa; hero.crown.visible = !!o.corona;
+  hero.cape.visible = !!o.capa; hero.crown.visible = !!o.corona; camisetaCaballo.visible = !!save.camisetaCaballo;
   hero.shoe.color.set(o.turbo ? 0x39ff14 : o.botas ? 0x7a4a22 : 0x333333);
   const mj = save.mejoras, armor = mj.defensa >= 3;
   hero.shirt.emissive.setHex(o.armaduraLava ? 0x5a1800 : 0x000000);
@@ -4434,7 +4445,8 @@ function subirTiendaMagia() {
 const burbuja = new THREE.Mesh(new THREE.SphereGeometry(1.25, 24, 16), new THREE.MeshStandardMaterial({ color: 0x80d8ff, emissive: 0x2a8cff, emissiveIntensity: 0.8, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }));
 burbuja.position.y = 0.95; burbuja.visible = false; burbuja.castShadow = false; hero.root.add(burbuja);
 const sombreroMago = new THREE.Group();
-{ const m = MSM({ color: 0x283593, roughness: 0.7 }); const c = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.75, 16), m); c.position.y = 0.42; c.rotation.x = -0.15; sombreroMago.add(c); const a = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 20), m); a.position.y = 0.1; sombreroMago.add(a);
+const sombreroMagoMat = MSM({ color: 0x283593, roughness: 0.7 });
+{ const m = sombreroMagoMat; const c = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.75, 16), m); c.position.y = 0.42; c.rotation.x = -0.15; sombreroMago.add(c); const a = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 20), m); a.position.y = 0.1; sombreroMago.add(a);
   for (let i = 0; i < 3; i++) { const e = new THREE.Mesh(new THREE.OctahedronGeometry(0.05), MSM({ color: 0xfff176, emissive: 0xffd600, emissiveIntensity: 1.5 })); e.position.set(Math.sin(i * 2) * 0.17, 0.3 + i * 0.13, Math.cos(i * 2) * 0.17); sombreroMago.add(e); }
   sombreroMago.position.y = 0.16; sombreroMago.visible = false; sombreroMago.traverse(o => { if (o.isMesh) o.castShadow = true; }); hero.head.add(sombreroMago); }
 let escobaMesh = null, invisibleOn = false;
@@ -4453,6 +4465,12 @@ function updateMagia(dt) {
   if (!escobaMesh) { escobaMesh = makeTool('escoba'); escobaMesh.scale.setScalar(2.3); escobaMesh.rotation.x = Math.PI / 2; escobaMesh.position.set(0, 0.8, -0.9); hero.root.add(escobaMesh); }
   escobaMesh.visible = !!P.vuela && !vehVuela();
   sombreroMago.visible = !!save.owned.sombrero;
+  const dorado = !!(save.owned.sombrero && save.owned.corona); // con la corona y el sombrero a la vez, el sombrero se hace dorado
+  if (sombreroMagoMat.userData.dorado !== dorado) {
+    sombreroMagoMat.userData.dorado = dorado; sombreroMagoMat.color.set(dorado ? 0xffcc33 : 0x283593); sombreroMagoMat.metalness = dorado ? 1 : 0; sombreroMagoMat.roughness = dorado ? 0.25 : 0.7;
+    sombreroMagoMat.envMap = dorado ? studioEnv : null; sombreroMagoMat.emissive.setHex(dorado ? 0x4a3000 : 0x000000); sombreroMagoMat.needsUpdate = true;
+  }
+  hero.crown.visible = !!save.owned.corona && !save.owned.sombrero; // el sombrero tapa la corona
 }
 function ondaMagia(pos, color, tam = 1) { const b = new THREE.Mesh(new THREE.SphereGeometry(tam, 20, 14), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, depthWrite: false })); b.position.copy(pos); world.group.add(b); world.fx.push({ mesh: b, t: 0 }); }
 function rayoMagia(m) {
@@ -4738,7 +4756,8 @@ const MASCOTAS = {
   oso: { nombre: 'Oso', icono: '🐻', precio: 220, hab: 'Grande y fuerte: tus ataques hacen un 5 % más de daño.' },
   rana: { nombre: 'Rana', icono: '🐸', precio: 160, hab: 'Saltarina e inquieta: saltas el doble de alto.' },
   camaleon: { nombre: 'Camaleón', icono: '🦎', precio: 200, hab: 'Pulsa G y te camufla: los monstruos no te ven durante 2 segundos.', tecla: true },
-  rey: { nombre: 'Rey de ajedrez', icono: '♚', secreto: true, hab: 'Una mascotita rey de ajedrez del búnker secreto. Puedes elegir si es blanco o negro.' },
+  rey: { nombre: 'Rey blanco', icono: '♔', secreto: true, hab: 'Una mascotita rey de ajedrez blanca del búnker secreto.' },
+  reyNegro: { nombre: 'Rey negro', icono: '♚', secreto: true, hab: 'Una mascotita rey de ajedrez negra del búnker secreto.' },
   gelatina: { nombre: 'Sr. Gelatina', icono: '🍮', precio: 250, hab: 'Una gelatina con ojos saltones y bigote. Pulsa G y pone gelatina en el suelo: los monstruos que la pisan se quedan pegados 3 segundos.', tecla: true },
 };
 const lleva = (k) => !!(save.mascotas || {})[k] && !(save.dejadas || {})[k]; // todas las compradas te acompañan menos las que dejas en casa
@@ -4782,8 +4801,8 @@ function makeMascota(k) {
     for (const s of [-1, 1]) { const o = mk(new THREE.SphereGeometry(0.045, 10, 8), C(0xfff176), g, s * 0.07, 0.28, 0.27); ojo(0, 0, 0.04, 0.018, o); }
     const cola = mk(new THREE.TorusGeometry(0.08, 0.03, 8, 16, Math.PI * 1.6), ver, g, 0, 0.18, -0.26); cola.rotation.y = Math.PI / 2;
     for (const [x, z] of [[-0.1, 0.1], [0.1, 0.1], [-0.1, -0.1], [0.1, -0.1]]) patas.push(mk(new THREE.CylinderGeometry(0.022, 0.022, 0.16, 6), ver, g, x, 0.08, z));
-  } else if (k === 'rey') {
-    const negro = save.reyColor === 'negro', cuerpo = negro ? MSM({ color: 0x1c1c22, roughness: 0.3, metalness: 0.3 }) : MSM({ color: 0xfafafa, roughness: 0.35, emissive: 0x202020 });
+  } else if (k === 'rey' || k === 'reyNegro') {
+    const negro = k === 'reyNegro', cuerpo = negro ? MSM({ color: 0x1c1c22, roughness: 0.3, metalness: 0.3 }) : MSM({ color: 0xfafafa, roughness: 0.35, emissive: 0x202020 });
     const cara = negro ? C(0xffffff, { roughness: 0.3 }) : C(0x111111, { roughness: 0.2 }), oro = MSM({ color: 0xffc83d, metalness: 0.8, roughness: 0.3 });
     const c = new THREE.Group(); g.add(c); A.cuerpo = c;
     mk(new THREE.CylinderGeometry(0.15, 0.18, 0.07, 18), cuerpo, c, 0, 0.06, 0); mk(new THREE.CylinderGeometry(0.1, 0.14, 0.05, 18), cuerpo, c, 0, 0.12, 0);
@@ -4836,8 +4855,7 @@ function renderPets() {
   $('petsCoins').textContent = save.coins; const mias = save.mascotas || {};
   $('petsBody').innerHTML = `<div class="invGrid">${Object.entries(MASCOTAS).filter(([id, d]) => !d.secreto || mias[id]).map(([id, d]) => {
     const tiene = !!mias[id], va = lleva(id), precio = rebaja(d.precio);
-    const color = id === 'rey' ? `<button data-prey="blanco" style="background:${save.reyColor !== 'negro' ? '#fff' : '#cfd8dc'}">⚪ Blanco</button><button data-prey="negro" style="background:${save.reyColor === 'negro' ? '#fff' : '#cfd8dc'}">⚫ Negro</button>` : '';
-    const btn = color + (!tiene ? `<button data-pbuy="${id}" ${save.coins < precio ? 'disabled' : ''}>🪙 ${precio}</button>` : va ? `<button data-pdej="${id}">✔ Te acompaña (dejarla en casa)</button>` : `<button data-pusa="${id}">🐾 Llevármela</button>`);
+    const btn = (!tiene ? `<button data-pbuy="${id}" ${save.coins < precio ? 'disabled' : ''}>🪙 ${precio}</button>` : va ? `<button data-pdej="${id}">✔ Te acompaña (dejarla en casa)</button>` : `<button data-pusa="${id}">🐾 Llevármela</button>`);
     return `<div class="card ${va ? 'owned' : ''}"><div class="ic">${d.icono}</div><div class="nm">${d.nombre}</div><div class="ds">${d.hab}</div>${btn}</div>`;
   }).join('')}</div>`;
 }
@@ -4847,7 +4865,7 @@ function comprarMascota(id) {
   save.coins -= precio; (save.mascotas = save.mascotas || {})[id] = true; if (save.dejadas) delete save.dejadas[id]; persist(); sfx('buy'); alegria(2, '🥰'); updateHUD(); renderPets();
   showMsg(`${d.icono} ¡${d.nombre} es tu mascota! Te seguirá a todas partes.${d.tecla ? ' Pulsa G para usar su habilidad.' : ''}`, 3000);
 }
-function colorRey(c) { save.reyColor = c; persist(); if (petsJ.rey) { scene.remove(petsJ.rey.g); delete petsJ.rey; } sfx('jump'); }
+function migrarRey() { if (save.mascotas && save.mascotas.rey && save.reyColor === 'negro') { delete save.mascotas.rey; save.mascotas.reyNegro = true; } if (save.reyColor) { delete save.reyColor; persist(); } } // antes solo había un rey con color
 function elegirMascota(id, va) { save.dejadas = save.dejadas || {}; if (va) delete save.dejadas[id]; else save.dejadas[id] = true; persist(); sfx('jump'); renderPets(); }
 // la mascota te sigue y usa su habilidad
 // las mascotas te siguen y usan su habilidad
@@ -4876,6 +4894,7 @@ function moverMascota(A, k, i, n, dt, t) {
   if (A.piel) A.piel.color.setHSL(0.3 + Math.sin(t * 0.7) * 0.08 + (P.invisibleT > 0 ? 0.25 : 0), 0.55, 0.5);
 }
 function updateMascota(dt) {
+  if (save.reyColor) migrarRey();
   const ks = Object.keys(MASCOTAS).filter(lleva), t = performance.now() / 1000;
   for (const k in petsJ) if (!ks.includes(k)) { scene.remove(petsJ[k].g); delete petsJ[k]; }
   ks.forEach((k, i) => {
@@ -6445,7 +6464,7 @@ function ponerPlanta() {
 }
 $('vehClose').onclick = () => closeShop();
 $('veh').addEventListener('click', (e) => { const d = e.target.dataset || {}; if (d.vbuy) comprarVeh(d.vbuy); });
-$('pets').addEventListener('click', (e) => { const d = e.target.dataset || {}; if (d.pbuy) comprarMascota(d.pbuy); else if (d.pusa) elegirMascota(d.pusa, true); else if (d.pdej) elegirMascota(d.pdej, false); else if (d.prey) { colorRey(d.prey); renderPets(); } });
+$('pets').addEventListener('click', (e) => { const d = e.target.dataset || {}; if (d.pbuy) comprarMascota(d.pbuy); else if (d.pusa) elegirMascota(d.pusa, true); else if (d.pdej) elegirMascota(d.pdej, false); });
 $('petsClose').onclick = closeShop;
 // secretos que se abren picando
 function picarSecreto() {
@@ -6727,22 +6746,25 @@ function buildBunker(W) {
   addBox(W, 0, 0.15, 1, 10, 0.3, 6, oro); const colores = [];
   [['blanco', -2.2], ['negro', 2.2]].forEach(([col, x]) => {
     addBox(W, x, 0.8, 1, 1.6, 1.0, 1.6, col === 'blanco' ? negro : blanco);
-    const guard = save.reyColor; save.reyColor = col; const A = makeMascota('rey'); save.reyColor = guard;
+    const A = makeMascota(col === 'negro' ? 'reyNegro' : 'rey');
     A.g.scale.setScalar(2.2); A.g.position.set(x, 1.3, 1); W.group.add(A.g); colores.push(A);
     const et = textSprite(col === 'blanco' ? 'REY BLANCO' : 'REY NEGRO', { h: 0.45, bg: col === 'blanco' ? 'rgba(240,240,240,0.85)' : 'rgba(20,20,25,0.85)', color: col === 'blanco' ? '#111' : '#fff' }); et.position.set(x, 3.4, 1); W.group.add(et);
     const L = new THREE.PointLight(col === 'blanco' ? 0xffffff : 0xb0b8ff, 10, 6, 2); L.position.set(x, 3, 2); W.group.add(L);
   });
   W.reyes = [{ col: 'blanco', x: -2.2, z: 1 }, { col: 'negro', x: 2.2, z: 1 }];
+  if (!save.camisetaCaballo) { save.camisetaCaballo = true; persist(); applyEquip(); setTimeout(() => { if (world === W) { showMsg('👕 ¡Has desbloqueado un dibujo de caballo de ajedrez en tu camiseta!', 3500); alegria(2, '🤩'); } }, 3800); }
   W.updaters.push((dt, t) => colores.forEach((A, i) => { A.g.rotation.y = t * 0.8 + i * Math.PI; A.g.position.y = 1.3 + Math.abs(Math.sin(t * 2 + i)) * 0.12; }));
-  const cartel = textSprite('ELIGE TU REY', { h: 0.7, bg: 'rgba(20,20,25,0.85)', color: '#ffd54f' }); cartel.position.set(0, 4.6, 1); W.group.add(cartel);
+  const cartel = textSprite('LOS REYES', { h: 0.7, bg: 'rgba(20,20,25,0.85)', color: '#ffd54f' }); cartel.position.set(0, 4.6, 1); W.group.add(cartel);
   W.spawn.set(0, 0, 11); W.spawnYaw = 0;
   makePortal(W, { x: 0, y: 0, z: 14.6, rotY: Math.PI, color: 0xffffff, label: 'Volver a las Nubes', locked: false, onEnter: () => goTo('nubes') });
 }
 const nearRey = () => { if (!world || !world.reyes || !playing()) return null; const r = world.reyes.find(r => Math.hypot(P.pos.x - r.x, P.pos.z - (r.z + 1.3)) < 1.6 || Math.hypot(P.pos.x - r.x, P.pos.z - r.z) < 1.9); return r ? r.col : null; };
+const reyDe = (col) => col === 'negro' ? 'reyNegro' : 'rey';
 function elegirRey(col) {
-  const nuevo = !(save.mascotas || {}).rey; (save.mascotas = save.mascotas || {}).rey = true; if (save.dejadas) delete save.dejadas.rey;
-  colorRey(col); persist(); sfx('buy'); alegria(2, '🥰');
-  showMsg(nuevo ? `♚ ¡Has desbloqueado el rey de ajedrez ${col}! Te seguirá a todas partes.<br><span style="font-size:18px">Puedes cambiarle el color aquí o en la tienda de mascotas</span>` : `♚ Tu rey de ajedrez ahora es ${col}`, 3200);
+  const k = reyDe(col); if ((save.mascotas || {})[k] && lleva(k)) { showMsg(`${MASCOTAS[k].icono} ¡El rey ${col} ya es tu mascota!`, 1800); return; }
+  (save.mascotas = save.mascotas || {})[k] = true; if (save.dejadas) delete save.dejadas[k];
+  persist(); sfx('buy'); alegria(2, '🥰');
+  showMsg(`${MASCOTAS[k].icono} ¡Has desbloqueado el rey ${col}! Te seguirá a todas partes.<br><span style="font-size:18px">Puedes llevar a los dos reyes a la vez</span>`, 3200);
 }
 
 const BUILDERS = { bunker: buildBunker, cueva: buildCueva, ruinas: buildRuinas, hundidas: buildHundidas, nubes: buildNubes, hub: buildHub, bosque: buildBosque, montanas: buildMontanas, desierto: buildDesierto, mar: buildMar, infierno: buildInfierno, mj_casa: buildMjCasa, mj_montana: buildMjMontana, mj_parkour: buildMjParkour, mj_escondite: buildMjEscondite, mj_mates: buildMjMates, mj_plataformas: buildMjPlataformas, mj_laberinto: buildMjLaberinto, fusion: buildFusion, laboratorio: buildLaboratorio, nomos: buildNomos };
@@ -6786,7 +6808,7 @@ function buildWorld(key) {
   else if (key === 'hub') {
     const next = WORLDS.findIndex((k, i) => unlocked(i) && !save.done[k]);
     showMsg(save.won ? '🏆 ¡Eres el guardián del Árbol!' : next >= 0 ? `Ve al portal ${INFO[WORLDS[next]].icono} ${INFO[WORLDS[next]].nombre}` : '', 3500);
-  } else showMsg(`${INFO[key].icono} ${INFO[key].nombre}<br><span style="font-size:18px">${{ fusion: 'Explora las 5 zonas de los cinco mundos', ruinas: '¡Unas ruinas antiguas escondidas! Busca los cofres, el laberinto y el acertijo', hundidas: '¡Ruinas debajo del lago del Desierto! Bucea hasta el templo hundido', cueva: '¡Una ciudad de mineros debajo del Bosque! Pica minerales y visita el templo', bunker: '¡Un búnker secreto de ajedrez! Elige tu rey de ajedrez en el centro', nubes: 'Busca las 5 nubes sagradas y vence al Dragón de las Nubes. ¡Cuidado con no caerte!', laboratorio: '¡Has encontrado un laboratorio secreto!', nomos: 'Una ciudad secreta dentro del volcán. ¡Los nomos son pacíficos!' }[key] || `Busca las 5 ${INFO[key].tesoro.toLowerCase()} ${INFO[key].ti}`}</span>`, 3500);
+  } else showMsg(`${INFO[key].icono} ${INFO[key].nombre}<br><span style="font-size:18px">${{ fusion: 'Explora las 5 zonas de los cinco mundos', ruinas: '¡Unas ruinas antiguas escondidas! Busca los cofres, el laberinto y el acertijo', hundidas: '¡Ruinas debajo del lago del Desierto! Bucea hasta el templo hundido', cueva: '¡Una ciudad de mineros debajo del Bosque! Pica minerales y visita el templo', bunker: '¡Un búnker secreto de ajedrez! Los reyes están en el centro', nubes: 'Busca las 5 nubes sagradas y vence al Dragón de las Nubes. ¡Cuidado con no caerte!', laboratorio: '¡Has encontrado un laboratorio secreto!', nomos: 'Una ciudad secreta dentro del volcán. ¡Los nomos son pacíficos!' }[key] || `Busca las 5 ${INFO[key].tesoro.toLowerCase()} ${INFO[key].ti}`}</span>`, 3500);
 }
 function goTo(key) {
   if (transitioning) return;
@@ -7014,7 +7036,7 @@ function updateHUD() {
   renderHotbar();
   { const mj = save.mejoras; $('gear').textContent = `🗡️ ${SWORDS[mj.espada].nombre} · 💪${mj.fuerza} ❤️${mj.vida} 🛡️${mj.defensa}`; }
   { const n = Object.values(save.mochila).reduce((a, b) => a + b, 0); $('bag').innerHTML = n ? `🎒 Mochila: <b>${n}</b> ` + Object.entries(save.mochila).filter(([, c]) => c > 0).map(([k, c]) => `${PROPS[k].icono}${c}`).join(' ') : ''; }
-  $('tes').innerHTML = MJ[k] ? MJ[k].objetivo : k === 'hub' ? `Tienda detrás del tronco<br>⚒️ Mejoras a la derecha<br>🎮 Minijuegos: cruza el puente<br>🎡 Ruleta: al lado de ese puente<br>✨ Magia: el otro puente, detrás a la derecha${misPorCobrar() ? '<br>📜 ¡Misiones por cobrar!' : ''}${save.portalFinal ? '<br>🌀 Portal de la Fusión: puente de detrás de la tienda' + (save.portalNubes ? '<br>☁️ Portal de las Nubes: en la nube de encima' : '<br>☁️ ¿Qué habrá en la nube de encima del portal?') : (() => { const p = progresoFinal(); return `<br>🌀 Portal final: objetos ${p.obj}/${p.totObj} · jefes ${p.jefes}/5`; })()}` : k === 'fusion' ? '🌀 Explora las 5 zonas: bosque, montañas, desierto, mar y lava' : k === 'laboratorio' ? '🤫 ¡Has encontrado el laboratorio secreto!' : k === 'nomos' ? '🤫 La ciudad secreta de los nomos de lava. ¡Son pacíficos!' : k === 'ruinas' ? '🤫 Ruinas antiguas escondidas<br>📜 Acertijo: a la derecha<br>🌀 Laberinto: a la izquierda' : k === 'hundidas' ? '🤫 Ruinas hundidas debajo del lago del Desierto<br>🤿 El templo está en el fondo' : k === 'bunker' ? '🤫 Búnker secreto del ajedrez<br>♚ Elige tu rey en el centro' : k === 'cueva' ? '🤫 Ciudad minera debajo del Bosque<br>⛏️ Pica las vetas de las paredes<br>💎 Vende minerales en los puestos<br>🛕 El templo está en el centro' : `${INFO[k].ti} ${INFO[k].tesoro}: <b>${save.tesoros[k].filter(Boolean).length}/5</b>`;
+  $('tes').innerHTML = MJ[k] ? MJ[k].objetivo : k === 'hub' ? `Tienda detrás del tronco<br>⚒️ Mejoras a la derecha<br>🎮 Minijuegos: cruza el puente<br>🎡 Ruleta: al lado de ese puente<br>✨ Magia: el otro puente, detrás a la derecha${misPorCobrar() ? '<br>📜 ¡Misiones por cobrar!' : ''}${save.portalFinal ? '<br>🌀 Portal de la Fusión: puente de detrás de la tienda' + (save.portalNubes ? '<br>☁️ Portal de las Nubes: en la nube de encima' : '<br>☁️ ¿Qué habrá en la nube de encima del portal?') : (() => { const p = progresoFinal(); return `<br>🌀 Portal final: objetos ${p.obj}/${p.totObj} · jefes ${p.jefes}/5`; })()}` : k === 'fusion' ? '🌀 Explora las 5 zonas: bosque, montañas, desierto, mar y lava' : k === 'laboratorio' ? '🤫 ¡Has encontrado el laboratorio secreto!' : k === 'nomos' ? '🤫 La ciudad secreta de los nomos de lava. ¡Son pacíficos!' : k === 'ruinas' ? '🤫 Ruinas antiguas escondidas<br>📜 Acertijo: a la derecha<br>🌀 Laberinto: a la izquierda' : k === 'hundidas' ? '🤫 Ruinas hundidas debajo del lago del Desierto<br>🤿 El templo está en el fondo' : k === 'bunker' ? '🤫 Búnker secreto del ajedrez<br>♚ Los reyes están en el centro' : k === 'cueva' ? '🤫 Ciudad minera debajo del Bosque<br>⛏️ Pica las vetas de las paredes<br>💎 Vende minerales en los puestos<br>🛕 El templo está en el centro' : `${INFO[k].ti} ${INFO[k].tesoro}: <b>${save.tesoros[k].filter(Boolean).length}/5</b>`;
   $('tr').innerHTML = WORLDS.map((w, i) => `<div>${unlocked(i) ? INFO[w].icono : '🔒'} ${INFO[w].nombre} <b>${save.tesoros[w].filter(Boolean).length}/5</b>${save.done[w] ? ' ✅' : ''}${save.jefes[w] ? ' 👑' : ''}</div>`).join('');
 }
 function compassTarget() {
@@ -7043,7 +7065,7 @@ function updateDynamicHUD() {
   else if (nearForge() && !shopOpen) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para abrir la tienda de mejoras'; }
   else if (nearYetiBot() && !shopOpen && !cine) { pr.style.display = 'block'; pr.innerHTML = Object.keys(PIEZAS_BOT).every(k => piezaBot(k)) ? 'Pulsa <kbd>E</kbd> para encender al Yeti Bot 🤖' : 'Pulsa <kbd>E</kbd> para ver qué le falta al Yeti Bot 🤖'; }
   else if (nearEnergiaHielo() && !shopOpen && !cine) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para coger la energía de hielo ❄️'; }
-  else if (nearRey() && !shopOpen && !cine) { pr.style.display = 'block'; pr.innerHTML = `Pulsa <kbd>E</kbd> para elegir el rey ${nearRey() === 'blanco' ? '⚪ blanco' : '⚫ negro'} ♚`; }
+  else if (nearRey() && !shopOpen && !cine) { pr.style.display = 'block'; const col = nearRey(), k = reyDe(col); pr.innerHTML = save.mascotas && save.mascotas[k] && lleva(k) ? `El rey ${col} ya es tu mascota ${MASCOTAS[k].icono}` : `Pulsa <kbd>E</kbd> para llevarte el rey ${col === 'blanco' ? '⚪ blanco' : '⚫ negro'} ${MASCOTAS[k].icono}`; }
   else if (nearTemploCosa() && !shopOpen && !cine) { const q = nearTemploCosa(); pr.style.display = 'block'; pr.innerHTML = q === 'peon' ? 'Pulsa <kbd>E</kbd> para deslizar el peón blanco ♟️' : q === 'canon' ? 'Pulsa <kbd>E</kbd> para disparar el cañón 💥' : q === 'orbe' ? 'Pulsa <kbd>E</kbd> para sacar el cibercorazón del orbe ❤️‍🔥' : 'Pulsa <kbd>E</kbd> para tirar 1 moneda y pedir un deseo ⛲'; }
   else if (nearPilarPlanta() && !shopOpen && !cine) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para poner la planta de frutitas rosas 🌱 encima del pilar del bosque'; }
   else if (nearTiendaMin() && !shopOpen) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para vender todos tus minerales ⛏️💎'; }
@@ -8086,14 +8108,17 @@ if (dbg && params.get('bunkertest') && world.key === 'nubes' && world.peonSecret
   document.title = r.join(' | ');
 }
 if (dbg && params.get('bunkertest') && world.key === 'bunker') {
-  const r = [], W = world; started = true; noLock = true; save.mascotas = {}; save.reyColor = undefined;
+  const r = [], W = world; started = true; noLock = true; save.mascotas = {};
   r.push('reyEnTienda=' + Object.keys(MASCOTAS).filter(k => !MASCOTAS[k].secreto).includes('rey'));
-  P.pos.set(-2.2, 0, 3.3); r.push('cerca=' + nearRey()); elegirRey(nearRey()); r.push('rey=' + !!save.mascotas.rey + ' color=' + save.reyColor + ' lleva=' + lleva('rey'));
+  r.push('caballo=' + !!save.camisetaCaballo + '/' + camisetaCaballo.visible);
+  P.pos.set(-2.2, 0, 3.3); r.push('cerca=' + nearRey()); elegirRey(nearRey()); r.push('blanco=' + lleva('rey'));
   updateMascota(1 / 60); r.push('sigue=' + !!petsJ.rey);
-  P.pos.set(2.2, 0, 3.3); r.push('cerca2=' + nearRey()); elegirRey(nearRey()); r.push('color=' + save.reyColor + ' rehecho=' + !petsJ.rey); updateMascota(1 / 60);
-  renderPets(); r.push('enPanel=' + $('petsBody').innerHTML.includes('Rey de ajedrez') + ' botones=' + !!document.querySelector('[data-prey="blanco"]'));
-  document.querySelector('[data-prey="blanco"]').click(); r.push('trasClic=' + save.reyColor);
-  if (params.get('foto')) { save.reyColor = params.get('foto'); colorRey(params.get('foto')); P.pos.set(0, 0, 8); yaw = 0; pitch = 0.15; P.facing = Math.PI; }
+  P.pos.set(2.2, 0, 3.3); r.push('cerca2=' + nearRey()); elegirRey(nearRey()); updateMascota(1 / 60); r.push('losDos=' + (lleva('rey') && lleva('reyNegro')) + ' siguen=' + !!(petsJ.rey && petsJ.reyNegro));
+  renderPets(); r.push('enPanel=' + ($('petsBody').innerHTML.includes('Rey blanco') && $('petsBody').innerHTML.includes('Rey negro')));
+  save.mascotas = { rey: true }; save.reyColor = 'negro'; updateMascota(1 / 60); r.push('migrado=' + (!save.mascotas.rey && !!save.mascotas.reyNegro));
+  save.owned.sombrero = true; save.owned.corona = true; updateMagia(1 / 60); r.push('dorado=' + sombreroMagoMat.userData.dorado + ' corona=' + hero.crown.visible);
+  save.owned.corona = false; updateMagia(1 / 60); r.push('azul=' + !sombreroMagoMat.userData.dorado);
+  if (params.get('foto')) { save.mascotas = { rey: true, reyNegro: true }; save.owned.corona = params.get('foto') === 'oro'; P.pos.set(0, 0, 8); yaw = Math.PI; pitch = 0.05; P.facing = Math.PI; hero.root.rotation.y = Math.PI; }
   document.title = r.join(' | ');
 }
 if (dbg && params.get('templo2test') && world.key === 'nubes' && world.templo && world.templo.cosas) {
