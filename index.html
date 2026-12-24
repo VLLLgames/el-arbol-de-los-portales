@@ -7324,7 +7324,7 @@ let volverGamer = false;
 function azarNivel(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function texPixel(fn) { const t = lienzo(16, 16, fn); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
 function buildVideojuego(W) {
-  const nivel = save.vjNivel || 1, R = azarNivel(nivel * 7919 + 17);
+  const nivel = (dbg && params.get('vjnivel') && !params.get('vjtest')) ? +params.get('vjnivel') : save.vjNivel || 1, R = azarNivel(nivel * 7919 + 17);
   setSky({ noSky: true, bg: 0x5c94fc, sunCol: 0xffffff, sunI: 2.2, elev: 55, azim: 150, hs: 0xffffff, hg: 0x8fb0ff, hi: 1.4, exp: 0.6 });
   W.fog = new THREE.Fog(0x5c94fc, 70, 190); W.heightAt = () => -1000; W.killY = -300; W.bounds = 600;
   const pasto = texPixel((g) => { g.fillStyle = '#8b5a2b'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#6d4220'; for (const [x, y] of [[2, 6], [9, 9], [5, 13], [12, 4], [13, 12]]) g.fillRect(x, y, 2, 2); g.fillStyle = '#3cb043'; g.fillRect(0, 0, 16, 4); g.fillStyle = '#2e8b34'; for (let x = 0; x < 16; x += 3) g.fillRect(x, 4, 2, 1); });
@@ -7348,7 +7348,15 @@ function buildVideojuego(W) {
     const z1 = z - gap, z0 = z1 - len, b = bloque(cx, y, (z0 + z1) / 2, w, len, 1.6); const pv = { x: cx, y, z: (z0 + z1) / 2 }; (W.vjPlat = W.vjPlat || []).push(pv);
     if (nivel >= 3 && R() < 0.22 && i > 1 && i < N - 1) addMover(W, b, V3(1, 0, 0), 1.6, 0.9 + dif * 0.08, R() * 6);
     else {
-      if (len >= 3.4 && nivel >= 2 && R() < 0.45) { // enemigo que va y viene
+      if (nivel >= 5 && len >= 2.4 && i > 0 && R() < 0.4) { // enemigo que dispara (desde el nivel 5), a un lado de la plataforma
+        const g = new THREE.Group(), lado = R() < 0.5 ? -1 : 1, tx = cx + lado * Math.max(0, w / 2 - 0.55), tz = (z0 + z1) / 2;
+        const mo = MSM({ color: 0x6a1b9a, roughness: 0.6 }); mk(new THREE.BoxGeometry(0.9, 0.9, 0.9), mo, g, 0, 0.45, 0);
+        for (const s of [-1, 1]) { mk(new THREE.BoxGeometry(0.2, 0.22, 0.05), MSM({ color: 0xffeb3b, emissive: 0xffc107, emissiveIntensity: 0.6 }), g, s * 0.2, 0.62, 0.46); mk(new THREE.BoxGeometry(0.28, 0.06, 0.06), MSM({ color: 0x000000 }), g, s * 0.2, 0.78, 0.47).rotation.z = -s * 0.4; }
+        const canonM = MSM({ color: 0x37474f, metalness: 0.6, roughness: 0.4, emissive: 0xff1744, emissiveIntensity: 0 });
+        const canon = mk(new THREE.CylinderGeometry(0.14, 0.17, 0.6, 10), canonM, g, 0, 0.35, 0.65); canon.rotation.x = Math.PI / 2;
+        g.position.set(tx, y, tz); W.group.add(g);
+        malos.push({ g, x: tx, y, quieto: true, z: tz, vivo: true, tira: true, canonM, cd: 1 + R() * 2 });
+      } else if (len >= 3.4 && nivel >= 2 && R() < 0.45) { // enemigo que va y viene
         const g = new THREE.Group(); const cu = MSM({ color: 0xd32f2f, roughness: 0.7 }); mk(new THREE.BoxGeometry(0.9, 0.8, 0.9), cu, g, 0, 0.4, 0);
         for (const s of [-1, 1]) { mk(new THREE.BoxGeometry(0.2, 0.25, 0.05), MSM({ color: 0xffffff }), g, s * 0.2, 0.55, 0.46); mk(new THREE.BoxGeometry(0.1, 0.12, 0.06), MSM({ color: 0x000000 }), g, s * 0.2, 0.52, 0.48); mk(new THREE.BoxGeometry(0.3, 0.2, 0.3), MSM({ color: 0x3e2723 }), g, s * 0.25, 0.08, 0); }
         g.position.set(cx, y, (z0 + z1) / 2); W.group.add(g); malos.push({ g, z0: z0 + 0.6, z1: z1 - 0.6, x: cx, y, f: R() * 6, v: 1 + dif * 0.15, vivo: true });
@@ -7361,6 +7369,25 @@ function buildVideojuego(W) {
     if (R() < 0.35) { const q = mk(new THREE.BoxGeometry(1, 1, 1), MSM({ map: texPixel((g) => { g.fillStyle = '#f9a825'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#5d4037'; g.font = 'bold 12px monospace'; g.fillText('?', 4, 13); }), roughness: 0.8 }), W.group, cx + (R() < 0.5 ? -2.5 : 2.5), y + 3.5, (z0 + z1) / 2); q.castShadow = true; }
     z = z0;
   }
+  // fantasmas que te persiguen (desde el nivel 8): vuelan, son rápidos y van a por ti
+  const fantasmas = [], balas = [];
+  if (nivel >= 8) {
+    const nF = Math.min(5, 2 + Math.floor((nivel - 8) / 2)), plats = W.vjPlat;
+    for (let j = 0; j < nF; j++) {
+      const p = plats[Math.min(plats.length - 1, 3 + Math.floor((j + 0.5) * (plats.length - 4) / nF))];
+      const g = new THREE.Group(), cu = MSM({ color: 0xeceff1, emissive: 0x7e57c2, emissiveIntensity: 0.35, roughness: 0.5 });
+      mk(new THREE.BoxGeometry(0.9, 0.9, 0.8), cu, g, 0, 0, 0);
+      for (let k = 0; k < 3; k++) mk(new THREE.BoxGeometry(0.25, 0.25, 0.7), cu, g, -0.3 + k * 0.3, -0.55, 0); // flecos de abajo
+      for (const s of [-1, 1]) { mk(new THREE.BoxGeometry(0.2, 0.26, 0.05), MSM({ color: 0x000000 }), g, s * 0.2, 0.1, 0.42); mk(new THREE.BoxGeometry(0.08, 0.08, 0.06), MSM({ color: 0xff1744, emissive: 0xff1744 }), g, s * 0.2, 0.12, 0.45); }
+      mk(new THREE.BoxGeometry(0.4, 0.1, 0.05), MSM({ color: 0x000000 }), g, 0, -0.18, 0.42);
+      const alas = [-1, 1].map(s => { const a = new THREE.Group(); a.position.set(s * 0.45, 0.1, 0); g.add(a); mk(new THREE.BoxGeometry(0.6, 0.08, 0.4), MSM({ color: 0x4527a0 }), a, s * 0.3, 0, 0); return a; });
+      const casa = V3(p.x + (j % 2 ? 2 : -2), p.y + 2.2, p.z);
+      g.position.copy(casa); W.group.add(g);
+      fantasmas.push({ g, casa, alas, vivo: true, activo: false, v: Math.min(7.2, 5.6 + (nivel - 8) * 0.2) });
+    }
+  }
+  W.vjBalas = balas; W.vjFantasmas = fantasmas; W.vjTiradores = malos.filter(e => e.tira).length;
+  W.vjReset = () => { for (const f of fantasmas) { f.activo = false; f.g.position.copy(f.casa); } for (const b of balas) W.group.remove(b.m); balas.length = 0; };
   // meta: plataforma final con bandera y castillito
   const fz = z - 2.2, fy = y; bloque(cx, fy, fz - 3, 8, 8);
   D_vj(W, cx, fy, fz - 3);
@@ -7372,14 +7399,45 @@ function buildVideojuego(W) {
   let ganado = false;
   W.updaters.push((dt, t) => {
     for (const m of monedas) if (m.parent) { m.rotation.z = t * 3; if (Math.hypot(P.pos.x - m.position.x, P.pos.z - m.position.z) < 0.8 && Math.abs(P.pos.y + 0.9 - m.position.y) < 1.2) { W.group.remove(m); save.coins += 1; sfx('coin'); updateHUD(); } }
+    const pc = V3(P.pos.x, P.pos.y + 0.9, P.pos.z);
     for (const e of malos) {
       if (!e.vivo) { e.g.scale.y = Math.max(0.05, e.g.scale.y - dt * 4); continue; }
-      const k = (Math.sin(t * e.v + e.f) + 1) / 2; e.g.position.z = e.z0 + (e.z1 - e.z0) * k; e.g.rotation.y = Math.cos(t * e.v + e.f) > 0 ? Math.PI : 0;
+      if (e.tira) { // mira al jugador y dispara
+        e.g.rotation.y = Math.atan2(P.pos.x - e.x, P.pos.z - e.z);
+        const d = pc.distanceTo(V3(e.x, e.y + 0.5, e.z));
+        if (playing() && d < 18) {
+          e.cd -= dt; e.canonM.emissiveIntensity = e.cd < 0.45 ? 1.2 : 0;
+          if (e.cd <= 0) {
+            e.cd = Math.max(1.3, 2.6 - (nivel - 5) * 0.12);
+            const o = V3(e.x + Math.sin(e.g.rotation.y) * 0.9, e.y + 0.35, e.z + Math.cos(e.g.rotation.y) * 0.9);
+            const m = mk(new THREE.SphereGeometry(0.2, 10, 8), MSM({ color: 0x212121, emissive: 0xff6d00, emissiveIntensity: 0.8 }), W.group, o.x, o.y, o.z);
+            balas.push({ m, v: pc.clone().sub(o).normalize().multiplyScalar(Math.min(11, 7 + (nivel - 5) * 0.3)), t: 0 }); sfx('swing');
+          }
+        }
+      } else { const k = (Math.sin(t * e.v + e.f) + 1) / 2; e.g.position.z = e.z0 + (e.z1 - e.z0) * k; e.g.rotation.y = Math.cos(t * e.v + e.f) > 0 ? Math.PI : 0; }
       if (!playing()) continue;
       const dx = P.pos.x - e.x, dz = P.pos.z - e.g.position.z, dyy = P.pos.y - e.y;
       if (Math.hypot(dx, dz) < 0.9 && dyy > -0.5 && dyy < 1.1) {
         if (P.vel.y < 0 && dyy > 0.4) { e.vivo = false; P.vel.y = 9; P.onGround = false; sfx('jump'); save.coins += 2; updateHUD(); showMsg('👟 ¡Chafado! +2 🪙', 900); }
         else { reiniciarVJ('👾 ¡Te ha pillado un enemigo! Vuelves al principio'); }
+      }
+    }
+    for (let i = balas.length - 1; i >= 0; i--) { // balas
+      const b = balas[i]; b.t += dt; b.m.position.addScaledVector(b.v, dt);
+      if (b.t > 3.5) { W.group.remove(b.m); balas.splice(i, 1); continue; }
+      if (playing() && b.m.position.distanceTo(pc) < 0.65) { reiniciarVJ('🔫 ¡Te ha dado una bala! Vuelves al principio'); break; }
+    }
+    for (const f of fantasmas) { // fantasmas que persiguen
+      if (!f.vivo) { f.g.scale.y = Math.max(0.05, f.g.scale.y - dt * 4); continue; }
+      f.alas.forEach((a, s) => a.rotation.z = (s ? -1 : 1) * Math.sin(t * 14) * 0.6);
+      const d = f.g.position.distanceTo(pc);
+      if (!f.activo) { f.g.position.y = f.casa.y + Math.sin(t * 2 + f.casa.z) * 0.3; if (d < 15 && playing()) { f.activo = true; sfx('no'); } continue; }
+      if (!playing()) continue;
+      const dir = pc.clone().sub(f.g.position); if (dir.length() > 0.01) dir.normalize();
+      f.g.position.addScaledVector(dir, f.v * dt); f.g.rotation.y = Math.atan2(dir.x, dir.z);
+      if (d < 0.85) {
+        if (P.vel.y < 0 && P.pos.y > f.g.position.y - 0.2) { f.vivo = false; P.vel.y = 9; P.onGround = false; sfx('jump'); save.coins += 3; updateHUD(); showMsg('👻 ¡Fantasma chafado! +3 🪙', 900); }
+        else reiniciarVJ('👻 ¡Te ha pillado un fantasma! Vuelves al principio');
       }
     }
     if (playing() && P.pos.y < minY - 12) reiniciarVJ('😵 ¡Te has caído! Vuelves al principio');
@@ -7399,7 +7457,7 @@ function D_vj(W, x, y, z) { // bandera y castillito de la meta
   addBox(W, x, y + 1.5, z - 2.5, 4, 3, 2, mat); addBox(W, x, y + 3.4, z - 2.5, 2, 0.8, 1.6, mat, { collide: false });
   addBox(W, x, y + 0.75, z - 1.45, 0.9, 1.5, 0.1, MSM({ color: 0x000000 }), { collide: false });
 }
-function reiniciarVJ(msg) { P.pos.set(0, 0.5, 0); P.vel.set(0, 0, 0); P.lastSafe.copy(P.pos); sfx('hurt'); showMsg(msg, 1600); }
+function reiniciarVJ(msg) { if (world && world.vjReset) world.vjReset(); P.pos.set(0, 0.5, 0); P.vel.set(0, 0, 0); P.lastSafe.copy(P.pos); sfx('hurt'); showMsg(msg, 1600); }
 
 const BUILDERS = { videojuego: buildVideojuego, barrio: buildBarrio, bunker: buildBunker, cueva: buildCueva, ruinas: buildRuinas, hundidas: buildHundidas, nubes: buildNubes, hub: buildHub, bosque: buildBosque, montanas: buildMontanas, desierto: buildDesierto, mar: buildMar, infierno: buildInfierno, mj_casa: buildMjCasa, mj_montana: buildMjMontana, mj_parkour: buildMjParkour, mj_escondite: buildMjEscondite, mj_mates: buildMjMates, mj_plataformas: buildMjPlataformas, mj_laberinto: buildMjLaberinto, fusion: buildFusion, laboratorio: buildLaboratorio, nomos: buildNomos };
 
@@ -7672,7 +7730,7 @@ function updateHUD() {
   renderHotbar();
   { const mj = save.mejoras; $('gear').textContent = `🗡️ ${SWORDS[mj.espada].nombre} · 💪${mj.fuerza} ❤️${mj.vida} 🛡️${mj.defensa}`; }
   { const n = Object.values(save.mochila).reduce((a, b) => a + b, 0); $('bag').innerHTML = n ? `🎒 Mochila: <b>${n}</b> ` + Object.entries(save.mochila).filter(([, c]) => c > 0).map(([k, c]) => `${PROPS[k].icono}${c}`).join(' ') : ''; }
-  $('tes').innerHTML = MJ[k] ? MJ[k].objetivo : k === 'hub' ? `Tienda detrás del tronco<br>⚒️ Mejoras a la derecha<br>🎮 Minijuegos: cruza el puente<br>🎡 Ruleta: al lado de ese puente<br>✨ Magia: el otro puente, detrás a la derecha${misPorCobrar() ? '<br>📜 ¡Misiones por cobrar!' : ''}${save.portalFinal ? '<br>🌀 Portal de la Fusión: puente de detrás de la tienda' + (save.portalNubes ? '<br>☁️ Portal de las Nubes: en la nube de encima' : '<br>☁️ ¿Qué habrá en la nube de encima del portal?') : (() => { const p = progresoFinal(); return `<br>🌀 Portal final: objetos ${p.obj}/${p.totObj} · jefes ${p.jefes}/5`; })()}` : k === 'fusion' ? '🌀 Explora las 5 zonas: bosque, montañas, desierto, mar y lava' : k === 'laboratorio' ? '🤫 ¡Has encontrado el laboratorio secreto!' : k === 'nomos' ? '🤫 La ciudad secreta de los nomos de lava. ¡Son pacíficos!' : k === 'ruinas' ? '🤫 Ruinas antiguas escondidas<br>📜 Acertijo: a la derecha<br>🌀 Laberinto: a la izquierda' : k === 'hundidas' ? '🤫 Ruinas hundidas debajo del lago del Desierto<br>🤿 El templo está en el fondo' : k === 'videojuego' ? `🎮 Nivel <b>${save.vjNivel || 1}</b><br>🏁 Llega a la bandera<br>👟 Salta encima de los enemigos` : k === 'barrio' ? '🏘️ Barrio de las casas<br>🌀 Portales a tus casas en la plaza<br>🏰 La supermansión está al fondo' : k === 'bunker' ? '🤫 Búnker secreto del ajedrez<br>♚ Los reyes están en el centro' : k === 'cueva' ? '🤫 Ciudad minera debajo del Bosque<br>⛏️ Pica las vetas de las paredes<br>💎 Vende minerales en los puestos<br>🛕 El templo está en el centro' : `${INFO[k].ti} ${INFO[k].tesoro}: <b>${save.tesoros[k].filter(Boolean).length}/5</b>`;
+  $('tes').innerHTML = MJ[k] ? MJ[k].objetivo : k === 'hub' ? `Tienda detrás del tronco<br>⚒️ Mejoras a la derecha<br>🎮 Minijuegos: cruza el puente<br>🎡 Ruleta: al lado de ese puente<br>✨ Magia: el otro puente, detrás a la derecha${misPorCobrar() ? '<br>📜 ¡Misiones por cobrar!' : ''}${save.portalFinal ? '<br>🌀 Portal de la Fusión: puente de detrás de la tienda' + (save.portalNubes ? '<br>☁️ Portal de las Nubes: en la nube de encima' : '<br>☁️ ¿Qué habrá en la nube de encima del portal?') : (() => { const p = progresoFinal(); return `<br>🌀 Portal final: objetos ${p.obj}/${p.totObj} · jefes ${p.jefes}/5`; })()}` : k === 'fusion' ? '🌀 Explora las 5 zonas: bosque, montañas, desierto, mar y lava' : k === 'laboratorio' ? '🤫 ¡Has encontrado el laboratorio secreto!' : k === 'nomos' ? '🤫 La ciudad secreta de los nomos de lava. ¡Son pacíficos!' : k === 'ruinas' ? '🤫 Ruinas antiguas escondidas<br>📜 Acertijo: a la derecha<br>🌀 Laberinto: a la izquierda' : k === 'hundidas' ? '🤫 Ruinas hundidas debajo del lago del Desierto<br>🤿 El templo está en el fondo' : k === 'videojuego' ? `🎮 Nivel <b>${save.vjNivel || 1}</b><br>🏁 Llega a la bandera<br>👟 Salta encima de los enemigos${(save.vjNivel || 1) >= 5 ? '<br>🔫 ¡Cuidado con los que disparan!' : ''}${(save.vjNivel || 1) >= 8 ? '<br>👻 Los fantasmas te persiguen: ¡corre!' : ''}` : k === 'barrio' ? '🏘️ Barrio de las casas<br>🌀 Portales a tus casas en la plaza<br>🏰 La supermansión está al fondo' : k === 'bunker' ? '🤫 Búnker secreto del ajedrez<br>♚ Los reyes están en el centro' : k === 'cueva' ? '🤫 Ciudad minera debajo del Bosque<br>⛏️ Pica las vetas de las paredes<br>💎 Vende minerales en los puestos<br>🛕 El templo está en el centro' : `${INFO[k].ti} ${INFO[k].tesoro}: <b>${save.tesoros[k].filter(Boolean).length}/5</b>`;
   $('tr').innerHTML = WORLDS.map((w, i) => `<div>${unlocked(i) ? INFO[w].icono : '🔒'} ${INFO[w].nombre} <b>${save.tesoros[w].filter(Boolean).length}/5</b>${save.done[w] ? ' ✅' : ''}${save.jefes[w] ? ' 👑' : ''}</div>`).join('');
 }
 function compassTarget() {
@@ -8234,6 +8292,21 @@ if (dbg && params.get('vjtest') && world.key === 'videojuego') { // se pueden pa
     P.pos.copy(W.vjMeta); P.vel.set(0, 0, 0); for (const u of [...W.updaters]) u(1 / 60, gameT);
     r.push(`nivel${L}: plataformas=${W.vjPlat.length} ${a.ok}/${a.total} ${a.fallo} siguiente=${save.vjNivel}`);
   }
+  // enemigos nuevos: tiradores desde el 5 y fantasmas desde el 8
+  for (const L of [4, 5, 8, 12]) {
+    save.vjNivel = L; buildWorld('videojuego'); const W = world; started = true;
+    let reinicios = 0; const orig = W.vjReset; W.vjReset = () => { reinicios++; orig(); };
+    const run = (s) => { for (let i = 0; i < 60 * s; i++) { gameT += 1 / 60; for (const u of [...W.updaters]) u(1 / 60, gameT); } };
+    // quedarse quieto en cada plataforma un rato: los tiradores te dan o los fantasmas te pillan
+    let balasVistas = 0, fantActivos = 0, fantPilla = false;
+    for (const p of W.vjPlat) { P.pos.set(p.x, p.y, p.z); P.vel.set(0, 0, 0); P.onGround = true;
+      for (let i = 0; i < 72; i++) { run(1 / 60); balasVistas = Math.max(balasVistas, W.vjBalas.length); fantActivos = Math.max(fantActivos, W.vjFantasmas.filter(f => f.activo).length); } }
+    // un fantasma va a por ti: ponerte cerca y ver si te alcanza
+    const f0 = W.vjFantasmas[0];
+    if (f0) { const r0 = reinicios; P.pos.set(f0.casa.x + 6, f0.casa.y - 2, f0.casa.z); P.vel.set(0, 0, 0); run(3); fantPilla = reinicios > r0; }
+    r.push(`nivel${L}: tiradores=${W.vjTiradores} balas=${balasVistas} fantasmas=${W.vjFantasmas.length} activos=${fantActivos} fantasmaTePilla=${fantPilla}`);
+  }
+  save.vjNivel = 1;
   document.title = r.join(' | ');
 }
 if (dbg && params.get('barriotest') && world.key === 'barrio') {
