@@ -2138,14 +2138,14 @@ function addCaseta(W) {
 const CASAS = {
   bosque: { precio: 7500, renta: 100 }, montanas: { precio: 9000, renta: 120 }, desierto: { precio: 10500, renta: 140 },
   mar: { precio: 12000, renta: 160 }, infierno: { precio: 15000, renta: 200 }, fusion: { precio: 20000, renta: 300, mansion: true },
-  nubes: { precio: 35000, renta: 500, templo: true },
+  nubes: { precio: 35000, renta: 500, templo: true }, barrio: { precio: 50000, renta: 800, super: true },
 };
 const puntos = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const casaMia = (k = world.key) => !!(save.casas && save.casas[k]);
 function ponerVentaCasa(W, o) { // o: { puerta, cama, cartel: [x, y, z, rot, escala], baul, bloqueo }
   const C = CASAS[W.key]; if (!C) return;
   const [x, y, z, rot, esc] = o.cartel;
-  const venta = signBoard(W, `SE VENDE ${puntos(C.precio)}`, x, y, z, rot, null, '#ffd54f'), mia = signBoard(W, C.templo ? 'MI TEMPLO' : C.mansion ? 'MI MANSION' : 'MI CASA', x, y, z, rot, null, '#b9f6ca');
+  const venta = signBoard(W, `SE VENDE ${puntos(C.precio)}`, x, y, z, rot, null, '#ffd54f'), mia = signBoard(W, C.super ? 'MI SUPERMANSION' : C.templo ? 'MI TEMPLO' : C.mansion ? 'MI MANSION' : 'MI CASA', x, y, z, rot, null, '#b9f6ca');
   venta.scale.setScalar(esc); mia.scale.setScalar(esc);
   if (o.baul) o.baul.casa = W.key;
   W.casa = Object.assign({ C, venta, mia }, o); refrescarCasa(W);
@@ -2164,10 +2164,10 @@ function nearCasa() {
 function usarCasa() {
   const que = nearCasa(), c = world.casa; if (!que) return;
   if (que === 'comprar') {
-    const p = rebaja(c.C.precio), nom = c.C.templo ? 'el templo' : c.C.mansion ? 'la mansión' : 'esta caseta';
+    const p = rebaja(c.C.precio), nom = c.C.super ? 'la supermansión' : c.C.templo ? 'el templo' : c.C.mansion ? 'la mansión' : 'esta caseta';
     if (save.coins < p) { showMsg(`🏠 ${nom[0].toUpperCase() + nom.slice(1)} cuesta ${puntos(p)} 🪙. Te faltan ${puntos(p - save.coins)} 🪙`, 3000); sfx('hurt'); return; }
     save.coins -= p; (save.casas = save.casas || {})[world.key] = true; persist(); updateHUD(); refrescarCasa(world);
-    sfx('chest'); alegria(4, c.C.templo ? '🏛️' : c.C.mansion ? '🏰' : '🏠');
+    sfx('chest'); alegria(4, c.C.templo ? '🏛️' : c.C.mansion || c.C.super ? '🏰' : '🏠');
     showMsg(`🎉 ¡Has comprado ${nom}! Ahora es tuya. Duerme en la cama (E) y el baúl te da ${c.C.renta} 🪙 cada día`, 5000);
     return;
   }
@@ -3050,7 +3050,8 @@ function fixUV(g, w, h, d, s) { // repite la textura según el tamaño de la caj
   for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const k = f * 4 + i; uv.setXY(k, uv.getX(k) * dims[f][0] / s, uv.getY(k) * dims[f][1] / s); }
   uv.needsUpdate = true;
 }
-function dibujaTele(g, t) {
+function dibujaTele(g, t, canal = 0) {
+  if (canal) { dibujaCanal(g, t, canal); return; }
   const w = 512, h = 288, sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#4fc3ff'); sky.addColorStop(1, '#d2f4ff'); g.fillStyle = sky; g.fillRect(0, 0, w, h);
   g.fillStyle = '#ffe066'; g.beginPath(); g.arc(430, 58, 34, 0, 7); g.fill();
   g.fillStyle = '#fff'; for (let i = 0; i < 3; i++) { const x = ((t * 30 + i * 190) % (w + 160)) - 80; for (const [dx, dy, r] of [[0, 0, 20], [24, -8, 25], [50, 0, 19]]) { g.beginPath(); g.arc(x + dx, 66 + i * 26 + dy, r, 0, 7); g.fill(); } }
@@ -3060,6 +3061,35 @@ function dibujaTele(g, t) {
   g.fillStyle = '#ff8f00'; g.beginPath(); g.moveTo(px + 34, py - 25); g.lineTo(px + 50, py - 20); g.lineTo(px + 34, py - 15); g.fill();
   g.fillStyle = '#000'; g.beginPath(); g.arc(px + 26, py - 26, 3, 0, 7); g.fill();
   g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(14, 14, 126, 34); g.fillStyle = '#fff'; g.font = 'bold 22px sans-serif'; g.fillText('CANAL 1', 26, 39);
+}
+function dibujaCanal(g, t, canal) {
+  const w = 512, h = 288;
+  if (canal === 1) { // fútbol
+    for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#2e7d32' : '#388e3c'; g.fillRect(i * 64, 0, 64, h); }
+    g.strokeStyle = '#fff'; g.lineWidth = 4; g.strokeRect(20, 30, w - 40, h - 60); g.beginPath(); g.moveTo(w / 2, 30); g.lineTo(w / 2, h - 30); g.stroke(); g.beginPath(); g.arc(w / 2, h / 2, 40, 0, 7); g.stroke();
+    g.strokeRect(w - 70, h / 2 - 50, 50, 100); g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(w - 30, h / 2 - 40, 10, 80);
+    const k = (t * 0.6) % 1, bx = 80 + k * (w - 130), by = h / 2 + Math.sin(k * 9) * 50 - Math.abs(Math.sin(t * 6)) * 20;
+    for (const [x, y, c] of [[bx - 40, h / 2 + 30, '#e53935'], [bx + 60, h / 2 - 40, '#1e88e5'], [bx - 90, h / 2 - 60, '#e53935']]) { g.fillStyle = c; g.fillRect(x - 8, y - 20, 16, 28); g.fillStyle = '#f1c27d'; g.beginPath(); g.arc(x, y - 28, 8, 0, 7); g.fill(); }
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(bx, by, 10, 0, 7); g.fill(); g.fillStyle = '#000'; g.beginPath(); g.arc(bx + 3, by - 2, 3, 0, 7); g.fill();
+    if (k > 0.92) { g.fillStyle = '#ffeb3b'; g.font = 'bold 60px sans-serif'; g.fillText('GOOOL', w / 2 - 95, 70); }
+  } else if (canal === 2) { // el espacio
+    g.fillStyle = '#05051a'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; for (let i = 0; i < 60; i++) { const x = (i * 97 + t * 20 * (1 + i % 3)) % w, y = (i * 53) % h; g.fillRect(w - x, y, 2, 2); }
+    g.fillStyle = '#ff7043'; g.beginPath(); g.arc(400, 210, 60, 0, 7); g.fill(); g.strokeStyle = '#ffcc80'; g.lineWidth = 6; g.beginPath(); g.ellipse(400, 210, 95, 20, -0.3, 0, 7); g.stroke();
+    const rx = 120 + Math.sin(t) * 60, ry = 140 + Math.cos(t * 1.3) * 40; g.save(); g.translate(rx, ry); g.rotate(0.6 + Math.sin(t) * 0.2);
+    g.fillStyle = '#eceff1'; g.fillRect(-14, -40, 28, 70); g.fillStyle = '#e53935'; g.beginPath(); g.moveTo(-14, -40); g.lineTo(0, -66); g.lineTo(14, -40); g.fill(); g.fillRect(-26, 14, 12, 20); g.fillRect(14, 14, 12, 20);
+    g.fillStyle = '#4fc3f7'; g.beginPath(); g.arc(0, -18, 8, 0, 7); g.fill(); g.fillStyle = Math.sin(t * 30) > 0 ? '#ffeb3b' : '#ff9800'; g.beginPath(); g.moveTo(-10, 30); g.lineTo(0, 58 + Math.random() * 10); g.lineTo(10, 30); g.fill(); g.restore();
+  } else { // anuncio: se vende una supermansión
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#ffe082'); gr.addColorStop(1, '#ffb300'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#7cc96a'; g.fillRect(250, 236, 250, 52);
+    g.fillStyle = '#f6efe2'; g.fillRect(280, 96, 200, 140); g.fillStyle = '#fff'; g.fillRect(272, 88, 216, 10);
+    g.fillStyle = '#9fd4ff'; for (let f = 0; f < 3; f++) for (let c = 0; c < 4; c++) if (!(f === 2 && c > 0 && c < 3)) g.fillRect(290 + c * 48, 104 + f * 44, 36, 30);
+    g.fillStyle = '#ffc83d'; g.fillRect(366, 196, 28, 40); g.fillStyle = '#d50000'; g.fillRect(420, 222, 56, 14); g.fillStyle = '#111'; for (const x of [430, 466]) { g.beginPath(); g.arc(x, 238, 6, 0, 7); g.fill(); }
+    g.fillStyle = '#b71c1c'; g.font = 'bold 46px sans-serif'; g.fillText('SE VENDE', 26, 70);
+    g.fillStyle = '#3e2723'; g.font = 'bold 30px sans-serif'; g.fillText('SUPERMANSION', 26, 120); g.font = 'bold 22px sans-serif'; g.fillText('3 pisos, piscina, disco,', 26, 156); g.fillText('golf, castillo hinchable', 26, 184);
+    g.fillStyle = '#1b5e20'; g.font = 'bold 30px sans-serif'; g.fillText(puntos(CASAS.barrio.precio) + ' MONEDAS', 26, 226);
+    if (Math.sin(t * 6) > 0) { g.fillStyle = '#d50000'; g.font = 'bold 26px sans-serif'; g.fillText('LLAMA YA', 26, 266); }
+  }
+  g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(w - 140, 14, 126, 34); g.fillStyle = '#fff'; g.font = 'bold 22px sans-serif'; g.fillText('CANAL ' + (canal + 1), w - 128, 39);
 }
 function dibujaCuadro(g, w, h, tipo) {
   if (tipo === 'monte') { const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#f6b26b'); s.addColorStop(1, '#ffe599'); g.fillStyle = s; g.fillRect(0, 0, w, h); g.fillStyle = '#7e57c2'; g.beginPath(); g.moveTo(0, h); g.lineTo(w * 0.3, h * 0.35); g.lineTo(w * 0.55, h); g.fill(); g.fillStyle = '#5e35b1'; g.beginPath(); g.moveTo(w * 0.35, h); g.lineTo(w * 0.7, h * 0.25); g.lineTo(w, h); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(w * 0.8, h * 0.25, h * 0.1, 0, 7); g.fill(); }
@@ -3131,7 +3161,14 @@ function buildMjCasa(W) {
   const teleTex = new THREE.CanvasTexture(teleCv); teleTex.colorSpace = THREE.SRGBColorSpace;
   const pantalla = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 5.2), new THREE.MeshBasicMaterial({ map: teleTex, toneMapped: false })); pantalla.position.set(17, 6, 1.82); W.group.add(pantalla);
   const luzTele = new THREE.PointLight(0x9fd8ff, 25, 16, 2); luzTele.position.set(17, 6, 4); W.group.add(luzTele);
-  let teleT = 0; W.updaters.push((dt, t) => { teleT -= dt; if (teleT <= 0) { teleT = 0.1; dibujaTele(teleG, t); teleTex.needsUpdate = true; } luzTele.intensity = 20 + Math.sin(t * 7) * 5; });
+  let teleT = 0; W.updaters.push((dt, t) => { teleT -= dt; if (teleT <= 0) { teleT = 0.1; dibujaTele(teleG, t, W.canal || 0); teleTex.needsUpdate = true; } luzTele.intensity = 20 + Math.sin(t * 7) * 5; });
+  // si saltas encima del mando cambia de canal; el canal 4 es un anuncio que abre el portal al Barrio de las casas
+  W.canal = 0; W.anuncioT = 0; let enAire = false; if (save.secretos && save.secretos.barrio) ponerPortalBarrio(W);
+  W.updaters.push((dt) => {
+    if (W.canal === 3 && !(save.secretos && save.secretos.barrio)) { W.anuncioT += dt; if (W.anuncioT > 2.5) { (save.secretos = save.secretos || {}).barrio = true; persist(); ponerPortalBarrio(W); sfx('portal'); alegria(3, '🤩'); showMsg('🏰 ¡Se vende una SUPERMANSIÓN!<br><span style="font-size:18px">Se ha abierto un portal encima del sofá: lleva al Barrio de las casas</span>', 5000); } }
+    if (!P.onGround) { enAire = true; return; }
+    if (enAire) { enAire = false; if (P.pos.x > 14.6 && P.pos.x < 16.8 && P.pos.z > 7.9 && P.pos.z < 9.6 && Math.abs(P.pos.y - 2.4) < 0.4) cambiarCanal(W); }
+  });
   // mesita auxiliar con lámpara
   B(25, 28.5, 3.4, 3.8, 13, 17, madera); for (const [x, z] of [[25.3, 13.3], [28.2, 13.3], [25.3, 16.7], [28.2, 16.7]]) D(x - 0.15, x + 0.15, 0, 3.4, z - 0.15, z + 0.15, madera);
   cil(28, 16.4, 0.35, 3.8, 5.6, M(0x37474f, 0.5), { stand: false });
@@ -4696,7 +4733,7 @@ function crearErrante(W) {
 function quitarErrante(W) { const E = W.errante; if (!E) return; for (const o of E.objs) W.group.remove(o); W.updaters = W.updaters.filter(f => f !== E.upd); W.errante = null; if (shopOpen && !$('errante').classList.contains('hidden')) closeShop(); }
 let errAviso = false;
 function updateErrante() {
-  const W = world; if (!W || W.mj || W.key === 'laboratorio' || W.key === 'nomos' || W.key === 'ruinas' || W.key === 'hundidas' || W.key === 'cueva' || W.key === 'bunker') return;
+  const W = world; if (!W || W.mj || W.key === 'laboratorio' || W.key === 'nomos' || W.key === 'ruinas' || W.key === 'hundidas' || W.key === 'cueva' || W.key === 'bunker' || W.key === 'barrio') return;
   const t = hayTormenta();
   if (t && !W.errante) { crearErrante(W); if (!errAviso) { errAviso = true; showMsg('☂️ ¡Ha llegado Errante, el vendedor de las tormentas!<br><span style="font-size:18px">Búscalo cerca del portal. Solo está mientras dura la tormenta</span>', 4000); } }
   else if (!t && W.errante) { quitarErrante(W); if (errAviso) { errAviso = false; showMsg('☂️ La tormenta se acaba y Errante se va…', 2500); } }
@@ -6767,7 +6804,253 @@ function elegirRey(col) {
   showMsg(`${MASCOTAS[k].icono} ¡Has desbloqueado el rey ${col}! Te seguirá a todas partes.<br><span style="font-size:18px">Puedes llevar a los dos reyes a la vez</span>`, 3200);
 }
 
-const BUILDERS = { bunker: buildBunker, cueva: buildCueva, ruinas: buildRuinas, hundidas: buildHundidas, nubes: buildNubes, hub: buildHub, bosque: buildBosque, montanas: buildMontanas, desierto: buildDesierto, mar: buildMar, infierno: buildInfierno, mj_casa: buildMjCasa, mj_montana: buildMjMontana, mj_parkour: buildMjParkour, mj_escondite: buildMjEscondite, mj_mates: buildMjMates, mj_plataformas: buildMjPlataformas, mj_laberinto: buildMjLaberinto, fusion: buildFusion, laboratorio: buildLaboratorio, nomos: buildNomos };
+// =====================================================================
+//  SECRETO: el anuncio de la tele de la casa de lava -> BARRIO DE LAS CASAS con la SUPERMANSIÓN
+// =====================================================================
+INFO.barrio = { nombre: 'Barrio de las casas', tesoro: 'Secretos', color: 0xffc83d, icono: '🏘️', ti: '🏠' };
+const NOMBRE_CASA = { bosque: 'Casa del Bosque', montanas: 'Casa de las Montanas', desierto: 'Casa del Desierto', mar: 'Casa del Mar', infierno: 'Casa del Infierno', fusion: 'Mansion de la Fusion', nubes: 'Templo de las Nubes' };
+let irACasa = null; // al llegar a ese mundo te pone al lado de la cama de tu casa
+// tele que va cambiando de canal sola (para la supermansión)
+function teleMansion(W, x, y, z, rotY, ancho = 5) {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 288; const g = cv.getContext('2d'); const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const marco = mk(new THREE.BoxGeometry(ancho + 0.3, ancho * 0.5625 + 0.3, 0.2), MSM({ color: 0x111111, roughness: 0.3, metalness: 0.4 }), W.group, x, y, z); marco.rotation.y = rotY;
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(ancho, ancho * 0.5625), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); scr.position.set(x + Math.sin(rotY) * 0.11, y, z + Math.cos(rotY) * 0.11); scr.rotation.y = rotY; W.group.add(scr);
+  let tt = Math.random(); W.updaters.push((dt, t) => { tt -= dt; if (tt > 0) return; tt = 0.12; dibujaTele(g, t, Math.floor(t / 7) % 3); tex.needsUpdate = true; });
+}
+function buildBarrio(W) {
+  setSky({ elev: 42, azim: 210, turb: 2, ray: 1, mie: 0.004, sunI: 2.5, sunCol: 0xfff2dc, hs: 0xdfefff, hg: 0x6a8a50, hi: 1.2, exp: 0.55 });
+  W.fog = new THREE.Fog(0xd8ecff, 140, 420); W.bounds = 105; W.water = -0.5; W.killY = -30;
+  const enPisc = (x, z) => x > 28 && x < 46 && z > -24 && z < -4;
+  W.heightAt = (x, z) => enPisc(x, z) ? -3 : 0;
+  const B = (x0, x1, y0, y1, z0, z1, mat, o = {}) => addBox(W, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, mat, o);
+  const D = (x0, x1, y0, y1, z0, z1, mat, o = {}) => B(x0, x1, y0, y1, z0, z1, mat, Object.assign({ collide: false }, o));
+  const cil = (x, z, r, y0, y1, mat, o = {}) => { const m = mk(new THREE.CylinderGeometry(o.rTop ?? r, r, y1 - y0, o.seg ?? 24), mat, W.group, x, (y0 + y1) / 2, z); if (o.collide !== false) W.circles.push({ x, z, r, bottom: y0, top: y1, stand: o.stand ?? true }); return m; };
+  const luz = (x, y, z, c, i, d) => { const L = new THREE.PointLight(c, i, d, 1.6); L.position.set(x, y, z); W.group.add(L); return L; };
+  const M = (c, r = 0.7, extra = {}) => MSM(Object.assign({ color: c, roughness: r }, extra));
+  const oro = M(0xffc83d, 0.25, { metalness: 1, envMap: studioEnv, emissive: 0x4a3000 }), blanco = M(0xfaf7f0, 0.5), marmol = MSM({ map: rep(T.stone, 3, 3), color: 0xf4efe6, roughness: 0.35 });
+  const piedra = MSM({ map: rep(T.stone, 2, 2), color: 0xbdb6aa, roughness: 0.9 }), negro = M(0x18181c, 0.3, { metalness: 0.3 }), seto = M(0x2e6b2a, 1, { flatShading: true });
+  const cristal = MSM({ color: 0xa9dcff, emissive: 0x2a5a80, emissiveIntensity: 0.35, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.45 });
+  const madera = MSM({ map: rep(T.planks, 2, 2), color: 0x9a6a3c, roughness: 0.7 }), cromoB = M(0xdfe5ea, 0.15, { metalness: 1, envMap: studioEnv });
+  // ---------- suelo (con el hueco de la piscina) ----------
+  const suelo = (x0, x1, z0, z1) => D(x0, x1, -1, 0, z0, z1, MSM({ map: rep(T.ground, (x1 - x0) / 6, (z1 - z0) / 6), color: 0x7cc96a, roughness: 1 }), { cast: false });
+  suelo(-110, 28, -110, 110); suelo(46, 110, -110, 110); suelo(28, 46, -110, -24); suelo(28, 46, -4, 110);
+  // ---------- plaza con los portales a tus casas ----------
+  const plaza = mk(new THREE.CylinderGeometry(20, 20, 0.1, 48), piedra, W.group, 0, 0.05, 62); plaza.receiveShadow = true; plaza.castShadow = false;
+  W.spawn.set(0, 0, 70); W.spawnYaw = 0;
+  makePortal(W, { x: 0, y: 0, z: 79, rotY: 0, color: 0x66bb6a, label: 'Volver al Arbol', locked: false, onEnter: () => goTo('hub') });
+  const mias = Object.keys(NOMBRE_CASA).filter(k => save.casas && save.casas[k]);
+  mias.forEach((k, i) => {
+    const x = (i - (mias.length - 1) / 2) * 8;
+    makePortal(W, { x, y: 0, z: 54, rotY: 0, color: INFO[k] ? INFO[k].color : 0xffffff, label: NOMBRE_CASA[k], locked: false, onEnter: () => { irACasa = k; goTo(k); } });
+  });
+  if (!mias.length) { const s = textSprite('Aqui saldran los portales a las casas que compres', { h: 0.8 }); s.position.set(0, 3, 54); W.group.add(s); }
+  signBoard(W, 'BARRIO DE LAS CASAS', 0, 9.5, 46, 0, null, '#ffd54f').scale.setScalar(1.6);
+  // camino y puerta del jardín
+  D(-4, 4, 0, 0.06, -2, 44, piedra, { cast: false });
+  for (const sx of [-1, 1]) { B(sx * 4.6 - 0.6, sx * 4.6 + 0.6, 0, 3.4, 35.4, 36.6, marmol); mk(new THREE.SphereGeometry(0.5, 14, 10), oro, W.group, sx * 4.6, 3.9, 36); }
+  // setos alrededor del jardín
+  B(-62, -4, 0, 1.6, 35.5, 36.5, seto); B(4, 62, 0, 1.6, 35.5, 36.5, seto); B(-62, -61, 0, 1.6, -86, 36.5, seto); B(61, 62, 0, 1.6, -86, 36.5, seto); B(-62, 62, 0, 1.6, -87, -86, seto);
+  // ---------- fuente con un angelito de piedra que echa agua por la boca ----------
+  const agua = M(0x4fc3f7, 0.05, { emissive: 0x0d47a1, emissiveIntensity: 0.35, transparent: true, opacity: 0.85 });
+  cil(0, 22, 4.6, 0, 0.9, piedra); const af = mk(new THREE.CircleGeometry(4.2, 36), agua, W.group, 0, 0.86, 22); af.rotation.x = -Math.PI / 2; af.castShadow = false;
+  cil(0, 22, 0.9, 0.9, 2.6, piedra, { rTop: 0.7 });
+  { const ang = new THREE.Group(); ang.position.set(0, 2.6, 22); W.group.add(ang); const pd = MSM({ map: rep(T.stone, 1, 1), color: 0xd8d2c6, roughness: 0.85 });
+    mk(new THREE.CylinderGeometry(0.28, 0.55, 1.4, 16), pd, ang, 0, 0.7, 0); mk(new THREE.SphereGeometry(0.34, 16, 12), pd, ang, 0, 1.75, 0);
+    mk(new THREE.SphereGeometry(0.36, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.2), pd, ang, 0, 1.82, -0.03); // pelo
+    mk(new THREE.TorusGeometry(0.3, 0.05, 8, 20), pd, ang, 0, 2.25, 0).rotation.x = Math.PI / 2; // aureola
+    for (const s of [-1, 1]) { const al = mk(new THREE.SphereGeometry(0.6, 12, 10), pd, ang, s * 0.45, 1.25, -0.3); al.scale.set(0.35, 1.2, 0.8); al.rotation.z = s * 0.5; const br = mk(new THREE.CapsuleGeometry(0.08, 0.45, 4, 8), pd, ang, s * 0.33, 1.1, 0.12); br.rotation.x = -0.9; }
+    mk(new THREE.SphereGeometry(0.06, 10, 8), MSM({ color: 0x8a8070 }), ang, 0, 1.68, 0.32); // boca
+    ang.traverse(o => { if (o.isMesh) o.castShadow = true; }); }
+  const gotas = []; for (let i = 0; i < 34; i++) { const g = mk(new THREE.SphereGeometry(0.09, 8, 6), agua, W.group, 0, 4, 22); g.castShadow = false; gotas.push(g); }
+  W.updaters.push((dt, t) => gotas.forEach((g, i) => { const s = ((t * 0.9 + i / gotas.length) % 1); g.position.set(Math.sin(i) * 0.06, 4.28 + 1.3 * s - 4.7 * s * s, 22.32 + 2.9 * s); }));
+  W.circles.push({ x: 0, z: 22, r: 0.9, bottom: 0, top: 6, stand: false });
+  // ---------- coche rojo de lujo ----------
+  { const car = new THREE.Group(); car.position.set(11, 0, 12); W.group.add(car);
+    const rojo = new THREE.MeshPhysicalMaterial({ color: 0xd50000, metalness: 0.6, roughness: 0.2, clearcoat: 1, envMap: studioEnv }), vid = M(0x10141c, 0.05, { metalness: 0.8, envMap: studioEnv });
+    mk(new THREE.BoxGeometry(2.1, 0.55, 4.8), rojo, car, 0, 0.6, 0); mk(new THREE.BoxGeometry(1.9, 0.5, 2.1), vid, car, 0, 1.12, -0.3);
+    mk(new THREE.BoxGeometry(2.0, 0.18, 1.4), rojo, car, 0, 0.92, 1.6).rotation.x = 0.12; mk(new THREE.BoxGeometry(2.2, 0.08, 0.5), negro, car, 0, 1.25, -2.3); for (const s of [-0.8, 0.8]) mk(new THREE.BoxGeometry(0.08, 0.35, 0.1), negro, car, s, 1.05, -2.3);
+    for (const [sx, sz] of [[-1, 1.5], [1, 1.5], [-1, -1.5], [1, -1.5]]) { const w = mk(new THREE.CylinderGeometry(0.42, 0.42, 0.32, 20), negro, car, sx * 1.02, 0.42, sz); w.rotation.z = Math.PI / 2; const r = mk(new THREE.CylinderGeometry(0.24, 0.24, 0.34, 14), oro, car, sx * 1.02, 0.42, sz); r.rotation.z = Math.PI / 2; }
+    for (const s of [-0.7, 0.7]) { mk(new THREE.BoxGeometry(0.45, 0.14, 0.05), M(0xffffff, 0.2, { emissive: 0xfff6d0, emissiveIntensity: 2 }), car, s, 0.7, 2.41); mk(new THREE.BoxGeometry(0.5, 0.12, 0.05), M(0xff1744, 0.2, { emissive: 0xff1744, emissiveIntensity: 1.5 }), car, s, 0.72, -2.41); }
+    car.traverse(o => { if (o.isMesh) o.castShadow = true; }); B(9.9, 12.1, 0, 1.4, 9.6, 14.4, new THREE.MeshBasicMaterial({ visible: false }), { cast: false }); }
+  // ---------- la SUPERMANSIÓN: 3 pisos (y = 0, 6 y 12), techo a 18 ----------
+  const F = [0, 6, 12], X0 = -24, X1 = 24, Z0 = -30, Z1 = 0;
+  const pared = MSM({ map: rep(T.stone, 4, 2), color: 0xf6efe2, roughness: 0.7 });
+  B(X0, X1, -0.2, 0.15, Z0, Z1, marmol, { cast: false });
+  B(X0, X1, 0, 18, Z0, Z0 + 0.5, pared); B(X0, X0 + 0.5, 0, 18, Z0, Z1, pared); B(X1 - 0.5, X1, 0, 18, Z0, Z1, pared);
+  B(X0 - 0.4, X1 + 0.4, 18, 18.6, Z0 - 0.4, Z1 + 0.4, blanco); for (const [a, b, c, d] of [[X0 - 0.5, X1 + 0.5, Z1 - 0.1, Z1 + 0.5], [X0 - 0.5, X1 + 0.5, Z0 - 0.5, Z0 + 0.1], [X0 - 0.5, X0 + 0.1, Z0 - 0.5, Z1 + 0.5], [X1 - 0.1, X1 + 0.5, Z0 - 0.5, Z1 + 0.5]]) D(a, b, 18.6, 18.95, c, d, oro);
+  for (const lx of [-16, -8, 0, 8, 16]) for (const fy of F) { for (const sx of [X0 - 0.06, X1 + 0.06]) D(sx - 0.05, sx + 0.05, fy + 1.2, fy + 5, -26 + (lx + 16) * 0.6 - 1.6, -26 + (lx + 16) * 0.6 + 1.6, cristal); D(lx - 2.5, lx + 2.5, fy + 1.2, fy + 5, Z0 - 0.06, Z0 - 0.02, cristal); }
+  // fachada con ventanas gigantes: en cada piso, cristal de lado a lado menos la puerta y las puertas de los balcones
+  F.forEach((fy, i) => {
+    const huecos = i === 0 ? [[-2, 2]] : [[-19, -15], [15, 19]], top = fy + 6;
+    B(X0, X1, top - 0.6, top, -0.5, 0, pared);
+    let x = X0; for (const [a, b] of [...huecos, [X1, X1]]) { if (a > x) { B(x, a, fy, fy + 0.6, -0.5, 0, pared); B(x, a, fy + 0.6, top - 0.6, -0.35, -0.15, cristal, { cast: false }); } x = b; }
+    for (const [a, b] of huecos) { B(a, b, fy + (i === 0 ? 4.5 : 3.4), top - 0.6, -0.5, 0, pared); D(a - 0.15, a, fy, top - 0.6, -0.55, 0.05, oro); D(b, b + 0.15, fy, top - 0.6, -0.55, 0.05, oro); }
+    for (const lx of [-20, -10, 10, 20]) D(lx - 0.25, lx + 0.25, fy + 0.6, top - 0.6, -0.55, 0.05, blanco); // columnas entre los cristales
+    // dos balcones por piso (en la planta baja son terrazas)
+    for (const s of [-1, 1]) {
+      const a = s < 0 ? -21 : 13, b = s < 0 ? -13 : 21, yb = i === 0 ? 0.4 : fy;
+      B(a, b, yb - 0.3, yb, 0, 3.6, marmol); B(a, b, yb, yb + 1.1, 3.4, 3.6, blanco); B(a, a + 0.2, yb, yb + 1.1, 0, 3.6, blanco); B(b - 0.2, b, yb, yb + 1.1, 0, 3.6, blanco);
+      D(a - 0.05, b + 0.05, yb + 1.1, yb + 1.22, 3.35, 3.65, oro);
+      for (const [px, pz] of [[a + 1, 2.6], [b - 1, 2.6]]) { cil(px, pz, 0.35, yb, yb + 0.6, M(0x8d5a3a)); mk(new THREE.SphereGeometry(0.55, 12, 10), M(0x43a047, 1), W.group, px, yb + 1, pz); }
+    }
+    if (i === 0) for (const s of [-1, 1]) for (let k = 0; k < 2; k++) B(s < 0 ? -21 : 13, s < 0 ? -13 : 21, 0, 0.13 + 0.13 * k, 3.6, 4.2 - k * 0.3, marmol);
+  });
+  // puerta de oro (cerrada hasta que compres la supermansión) y porche
+  const bloqueo = B(-2, 2, 0, 4.5, -0.42, -0.08, oro); D(-2.3, 2.3, 4.5, 4.8, -0.6, 0.1, oro);
+  mk(new THREE.SphereGeometry(0.14, 10, 8), M(0xfff3c4, 0.2, { emissive: 0xffd27a, emissiveIntensity: 1 }), W.group, 1.3, 2.2, 0.0);
+  B(-5, 5, 4.8, 5.2, 0, 4.5, blanco); for (const sx of [-4.4, 4.4]) cil(sx, 4, 0.35, 0, 4.8, blanco);
+  for (let k = 0; k < 3; k++) B(-5, 5, 0, 0.15 + 0.15 * k, 4.6 - k * 0.6, 6.4 - k * 0.6, marmol);
+  // forjados con los huecos de las escaleras (izquierda: baja -> 1º; derecha: 1º -> 2º)
+  const fM = MSM({ map: rep(T.planks, 6, 4), color: 0xc49a6c, roughness: 0.6 });
+  B(-21, X1 - 0.5, 5.7, 6, Z0 + 0.5, -0.5, fM); B(X0 + 0.5, -21, 5.7, 6, Z0 + 0.5, -28, fM); B(X0 + 0.5, -21, 5.7, 6, -4, -0.5, fM);
+  B(X0 + 0.5, 21, 11.7, 12, Z0 + 0.5, -0.5, fM); B(21, X1 - 0.5, 11.7, 12, Z0 + 0.5, -28, fM); B(21, X1 - 0.5, 11.7, 12, -4, -0.5, fM);
+  for (let i = 0; i < 15; i++) { B(X0 + 0.5, -21, 0, 0.4 * (i + 1), -4 - 1.6 * (i + 1), -4 - 1.6 * i, marmol); B(21, X1 - 0.5, 6, 6 + 0.4 * (i + 1), -4 - 1.6 * (i + 1), -4 - 1.6 * i, marmol); }
+  B(-21, -20.8, 6, 7, -28, -4, oro); B(20.8, 21, 12, 13, -28, -4, oro);
+  // ---------- PLANTA BAJA ----------
+  D(-10, 10, 0.15, 0.19, -12, -2, M(0xa31621, 0.95), { cast: false }); D(-9.4, 9.4, 0.16, 0.2, -11.4, -2.6, M(0xffc83d, 1), { cast: false });
+  { const lm = mk(new THREE.CylinderGeometry(1.4, 0.7, 0.5, 18), oro, W.group, 0, 4.9, -8); lm.castShadow = false; luz(0, 4.6, -8, 0xffe6b8, 70, 30); }
+  // salón con sofá y tele
+  const sofaM = M(0x1565c0, 0.9);
+  B(4, 14, 0.15, 0.85, -5.5, -3.5, sofaM); B(4, 14, 0.85, 1.9, -3.8, -3.3, sofaM); B(13.4, 14, 0.85, 1.4, -5.5, -3.3, sofaM); B(4, 4.6, 0.85, 1.4, -5.5, -3.3, sofaM);
+  B(7, 11, 0.15, 0.75, -9, -7.5, madera); teleMansion(W, 9, 2.6, -13.7, 0, 6); B(5.5, 12.5, 0.15, 0.9, -14.5, -13.8, negro);
+  // cocina gigante
+  const enc = M(0xeceff1, 0.3, { metalness: 0.4, envMap: studioEnv }), azulejo = M(0x37474f, 0.3);
+  B(-20.5, -4, 0.15, 1.3, -29.5, -27.6, M(0xfafafa, 0.4)); D(-20.5, -4, 1.3, 1.4, -29.5, -27.4, M(0x263238, 0.2, { metalness: 0.3 }));
+  D(-20.5, -4, 1.4, 3.6, -29.48, -29.4, azulejo, { cast: false }); B(-20.5, -4, 3.6, 4.8, -29.5, -28.6, M(0xfafafa, 0.4));
+  for (const lx of [-17, -15.5]) for (const lz of [-28.2, -28.9]) mk(new THREE.CylinderGeometry(0.28, 0.28, 0.03, 18), M(0xff3d00, 0.5, { emissive: 0xff3d00, emissiveIntensity: 1.6 }), W.group, lx, 1.42, lz).castShadow = false;
+  D(-11.5, -9.5, 1.36, 1.42, -29, -28, cromoB);
+  B(-20.5, -18.6, 0.15, 4.8, -26, -22, enc); B(-20.5, -18.6, 0.15, 4.8, -21.8, -17.8, enc); for (const z of [-24, -19.8]) D(-18.6, -18.5, 2, 3.8, z - 0.15, z + 0.15, negro); // neveras gigantes
+  B(-14, -8, 0.15, 1.3, -22, -18.5, M(0xfafafa, 0.4)); D(-14.1, -7.9, 1.3, 1.42, -22.1, -18.4, M(0x263238, 0.2, { metalness: 0.3 })); // isla
+  for (const lx of [-13, -11, -9]) { cil(lx, -17.4, 0.35, 0.15, 1.0, madera); }
+  B(-7, -4.5, 0.15, 2.6, -29.5, -27.6, enc); D(-6.6, -4.9, 0.6, 2.1, -27.62, -27.55, M(0x111111, 0.1, { emissive: 0xff6d00, emissiveIntensity: 0.6 })); // horno
+  B(-15, -9, 0.15, 1.9, -12, -9, madera); for (const lx of [-14, -12, -10]) for (const s of [-1, 1]) mk(new THREE.SphereGeometry(0.3, 10, 8), [M(0xe53935), M(0xffeb3b), M(0x43a047)][(lx + 14) / 2], W.group, lx, 2.1, -10.5 + s * 0.6);
+  luz(-12, 5, -22, 0xfff4e0, 70, 24); luz(-12, 5, -12, 0xfff4e0, 45, 18); const sC = textSprite('COCINA', { h: 0.7 }); sC.position.set(-12, 4.6, -16); W.group.add(sC);
+  // baño con váter de oro
+  B(13.5, 14, 0.15, 5.7, Z0 + 0.5, -21, pared); B(14, 16, 0.15, 5.7, -21.5, -21, pared); B(18.5, X1 - 0.5, 0.15, 5.7, -21.5, -21, pared); B(16, 18.5, 4, 5.7, -21.5, -21, pared);
+  D(14, X1 - 0.5, 0.16, 0.2, Z0 + 0.5, -21.5, M(0xffffff, 0.15), { cast: false });
+  { const oroV = M(0xffd54f, 0.15, { metalness: 1, envMap: studioEnv, emissive: 0x6a4a00, emissiveIntensity: 0.6 });
+    cil(20, -27.1, 0.32, 0.15, 0.75, oroV, { rTop: 0.45, stand: true }); mk(new THREE.CylinderGeometry(0.55, 0.45, 0.22, 24), oroV, W.group, 20, 0.86, -27.1);
+    mk(new THREE.CircleGeometry(0.42, 24), M(0x4fc3f7, 0.05, { emissive: 0x0d47a1, emissiveIntensity: 0.3 }), W.group, 20, 0.98, -27.1).rotation.x = -Math.PI / 2;
+    mk(new THREE.TorusGeometry(0.47, 0.07, 10, 24), oroV, W.group, 20, 1.0, -27.1).rotation.x = Math.PI / 2;
+    const tapa = mk(new THREE.CylinderGeometry(0.52, 0.52, 0.06, 24), oroV, W.group, 20, 1.5, -27.68); tapa.rotation.x = Math.PI / 2 - 0.2;
+    B(19.4, 20.6, 0.6, 1.8, -28.6, -28.0, oroV); D(19.35, 20.65, 1.8, 1.9, -28.65, -27.95, oroV); mk(new THREE.BoxGeometry(0.25, 0.06, 0.06), oroV, W.group, 19.6, 1.65, -27.95);
+    mk(new THREE.SphereGeometry(0.2, 12, 10), oroV, W.group, 20, 2.2, -28.3); // bolita de adorno
+    const sV = textSprite('VATER DE ORO', { h: 0.4 }); sV.position.set(20, 2.9, -27.4); W.group.add(sV); }
+  cil(15.5, -28.6, 0.4, 0.15, 1.6, oro, { stand: false }); D(14.8, 16.2, 2.2, 4, -29.48, -29.42, cromoB);
+  luz(18, 4.5, -25, 0xfff6e0, 45, 12);
+  // ---------- PRIMER PISO: discoteca y cuarto gamer ----------
+  const y1 = 6, oscuro = M(0x1a1030, 0.8);
+  B(-20.8, -20.5, y1, 11.7, Z0 + 0.5, -12, oscuro); B(-20.8, -2, y1, 11.7, -12.3, -12, oscuro); B(-2.3, -2, y1, 11.7, Z0 + 0.5, -17, oscuro); B(-2.3, -2, y1 + 3.4, 11.7, -17, -12.3, oscuro);
+  D(-20.5, -2.3, 11.6, 11.69, Z0 + 0.5, -12.3, oscuro, { cast: false });
+  const baldosas = []; for (let i = 0; i < 6; i++) for (let j = 0; j < 5; j++) { const m = M(0xffffff, 0.3, { emissive: 0xff00ff, emissiveIntensity: 1.2 }); D(-19.8 + i * 2.9, -17.2 + i * 2.9, y1, y1 + 0.04, -29 + j * 3.2, -26.2 + j * 3.2, m, { cast: false }); baldosas.push(m); }
+  const bola = mk(new THREE.SphereGeometry(0.9, 18, 14), M(0xffffff, 0.05, { metalness: 1, envMap: studioEnv, flatShading: true }), W.group, -11, 10.6, -21); bola.castShadow = false; D(-11.02, -10.98, 11.5, 11.7, -21.02, -20.98, negro);
+  B(-15, -7, y1, y1 + 1.2, -29.5, -28, negro); D(-14.5, -7.5, y1 + 1.2, y1 + 1.25, -29.3, -28.2, M(0x00e5ff, 0.3, { emissive: 0x00e5ff, emissiveIntensity: 1.5 })); for (const s of [-1, 1]) cil(-11 + s * 2, -28.7, 0.45, y1 + 1.25, y1 + 1.35, M(0x222222), { stand: false });
+  for (const lx of [-19.5, -3]) B(lx - 0.6, lx + 0.6, y1, y1 + 2.4, -29.4, -28.2, negro);
+  const dl = [luz(-15, 10, -20, 0xff00ff, 30, 14), luz(-7, 10, -24, 0x00e5ff, 30, 14), luz(-11, 9, -15, 0xffea00, 25, 12)];
+  const sDisco = textSprite('DISCO', { h: 0.9, bg: 'rgba(30,0,40,0.85)', color: '#ff80ff' }); sDisco.position.set(-1.6, y1 + 4.3, -14.6); W.group.add(sDisco);
+  // cuarto gamer
+  const gam = M(0x101418, 0.6);
+  B(4, 4.3, y1, 11.7, Z0 + 0.5, -16, gam); B(4.3, 10, y1, 11.7, -16.3, -16, gam); B(13, 21, y1, 11.7, -16.3, -16, gam); B(10, 13, y1 + 3.4, 11.7, -16.3, -16, gam);
+  const gcv = lienzo(256, 144, (g, w, h) => { g.fillStyle = '#1a237e'; g.fillRect(0, 0, w, h); g.fillStyle = '#43a047'; g.fillRect(0, 110, w, 34); for (const [x, y, ww] of [[30, 80, 50], [110, 60, 40], [180, 40, 50]]) { g.fillStyle = '#8d6e63'; g.fillRect(x, y, ww, 10); } g.fillStyle = '#ffeb3b'; for (const x of [50, 125, 200]) { g.beginPath(); g.arc(x, 30 + (x % 3) * 8, 6, 0, 7); g.fill(); } g.fillStyle = '#e53935'; g.fillRect(60, 64, 14, 16); g.fillStyle = '#fff'; g.font = 'bold 16px sans-serif'; g.fillText('NIVEL 1', 8, 18); });
+  const monM = new THREE.MeshBasicMaterial({ map: gcv, toneMapped: false });
+  for (const [lx, n] of [[8, 3], [16, 2]]) {
+    B(lx - 3, lx + 3, y1, y1 + 1.2, -29.5, -27.8, negro);
+    for (let k = 0; k < n; k++) { const mx = lx + (k - (n - 1) / 2) * 1.9; mk(new THREE.BoxGeometry(1.8, 1.05, 0.08), negro, W.group, mx, y1 + 2, -28.9); const sc = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 0.92), monM); sc.position.set(mx, y1 + 2, -28.85); W.group.add(sc); }
+    B(lx - 0.6, lx + 0.6, y1, y1 + 0.6, -26.6, -25.6, M(0xe53935, 0.6)); D(lx - 0.6, lx + 0.6, y1 + 0.6, y1 + 2.1, -25.75, -25.55, M(0xe53935, 0.6)); D(lx - 0.62, lx + 0.62, y1 + 1.6, y1 + 1.7, -25.78, -25.52, M(0x111111));
+  }
+  const rgb = []; for (const [a, b, z] of [[4.4, 20.9, -29.4], [4.4, 20.9, -16.4]]) { const m = M(0xffffff, 0.3, { emissive: 0xff0000, emissiveIntensity: 2 }); D(a, b, y1 + 4.6, y1 + 4.75, z - 0.05, z + 0.05, m, { cast: false }); rgb.push(m); }
+  B(17, 20, y1, y1 + 0.9, -21, -18, M(0x7b1fa2, 1)); // puf gamer
+  const gl = luz(12, 10.5, -23, 0x7c4dff, 30, 14);
+  const sGamer = textSprite('GAMER', { h: 0.9, bg: 'rgba(10,10,30,0.85)', color: '#80d8ff' }); sGamer.position.set(11.5, y1 + 4.3, -15.6); W.group.add(sGamer);
+  // salita del primer piso con tele
+  teleMansion(W, -11, y1 + 2.8, -11.85, 0, 5); B(-15, -7, y1, y1 + 0.7, -5, -3.5, M(0xc62828, 0.9)); B(-15, -7, y1 + 0.7, y1 + 1.7, -3.7, -3.3, M(0xc62828, 0.9));
+  luz(0, 10.5, -6, 0xffe6c0, 40, 24);
+  // ---------- SEGUNDO PISO: dormitorio con cama y baúl, tele ----------
+  const y2 = 12;
+  D(-12, 6, y2, y2 + 0.04, -28, -14, M(0x5e35b1, 1), { cast: false });
+  B(-8, -2, y2, y2 + 0.8, -29.4, -23, oro); D(-7.9, -2.1, y2 + 0.8, y2 + 1.15, -29.3, -23.1, M(0xffffff, 0.9)); D(-7.95, -2.05, y2 + 1.15, y2 + 1.25, -26.5, -23.05, M(0xc2185b, 0.9)); B(-8, -2, y2 + 0.8, y2 + 3, -29.5, -29.3, oro);
+  for (const lx of [-6.5, -3.5]) D(lx - 0.8, lx + 0.8, y2 + 1.15, y2 + 1.45, -29.1, -28.1, M(0xffffff, 0.9));
+  addBaul(W, -5, y2, -21.8, 0); const baul = W.items[W.items.length - 1]; baul.coins = 40;
+  teleMansion(W, 4, y2 + 2.8, -29.35, 0, 5.5); B(0, 8, y2, y2 + 0.7, -22, -20.5, M(0x00897b, 0.9)); B(0, 8, y2 + 0.7, y2 + 1.7, -20.7, -20.3, M(0x00897b, 0.9));
+  B(10, 13, y2, y2 + 4.5, -29.5, -28, madera); B(14, 20, y2, y2 + 1, -29.5, -27.5, madera);
+  luz(-4, 16.5, -18, 0xffe6c0, 45, 26); luz(12, 16.5, -10, 0xffe6c0, 30, 20);
+  const cama = { x: -5, y: y2 + 1.25, z: -26 };
+  ponerVentaCasa(W, { puerta: V3(0, 0, 2), cama, cartel: [0, 7.2, 0.9, 0, 1.2], baul, bloqueo });
+  // ---------- PISCINA CON LUCES ----------
+  const az = M(0x29b6f6, 0.3), borde = marmol;
+  D(28, 46, -3.2, -3, -24, -4, az, { cast: false }); D(27.8, 28, -3, 0, -24, -4, az); D(46, 46.2, -3, 0, -24, -4, az); D(28, 46, -3, 0, -24.2, -24, az); D(28, 46, -3, 0, -4, -3.8, az);
+  B(26.5, 47.5, -0.1, 0.12, -25.5, -24, borde); B(26.5, 47.5, -0.1, 0.12, -4, -2.5, borde); B(26.5, 28, -0.1, 0.12, -24, -4, borde); B(46, 47.5, -0.1, 0.12, -24, -4, borde);
+  for (let k = 0; k < 4; k++) B(28, 31, -3, -2.4 + k * 0.6, -4 - (k + 1) * 0.9, -4 - k * 0.9, M(0xffffff, 0.4)); // escalones para salir
+  const aguaP = mk(new THREE.PlaneGeometry(18, 20), M(0x40c4ff, 0.05, { emissive: 0x0066ff, emissiveIntensity: 0.5, transparent: true, opacity: 0.6 }), W.group, 37, -0.5, -14); aguaP.rotation.x = -Math.PI / 2; aguaP.castShadow = false;
+  const lucesP = []; for (const [a, b, z0, z1] of [[28.05, 28.15, -24, -4], [45.85, 45.95, -24, -4]]) { const m = M(0xffffff, 0.3, { emissive: 0x00e5ff, emissiveIntensity: 2.5 }); D(a, b, -1.4, -1.1, z0 + 1, z1 - 1, m, { cast: false }); lucesP.push(m); }
+  for (const [a, b, z] of [[29, 45, -23.95], [29, 45, -4.05]]) { const m = M(0xffffff, 0.3, { emissive: 0xff4081, emissiveIntensity: 2.5 }); D(a, b, -1.4, -1.1, z - 0.05, z + 0.05, m, { cast: false }); lucesP.push(m); }
+  const lp = [luz(33, -1.5, -14, 0x00e5ff, 30, 14), luz(41, -1.5, -14, 0xff4081, 30, 14)];
+  for (const lz of [-20, -14, -8]) { B(49, 51, 0, 0.5, lz - 0.7, lz + 0.7, M(0xffffff, 0.6)); D(49, 49.4, 0.5, 1.2, lz - 0.7, lz + 0.7, M(0xffffff, 0.6)); }
+  // ---------- CASTILLO HINCHABLE ----------
+  const hc = { x: 42, z: 22 }, rojoH = M(0xff1744, 0.5), amaH = M(0xffea00, 0.5), azH = M(0x2979ff, 0.5);
+  const sueloH = B(hc.x - 6, hc.x + 6, 0, 1, hc.z - 5, hc.z + 5, azH);
+  B(hc.x - 6, hc.x + 6, 1, 3.4, hc.z - 5.6, hc.z - 5, rojoH); B(hc.x - 6.6, hc.x - 6, 1, 3.4, hc.z - 5, hc.z + 5, rojoH); B(hc.x + 6, hc.x + 6.6, 1, 3.4, hc.z - 5, hc.z + 5, rojoH);
+  B(hc.x - 6, hc.x - 2, 1, 3.4, hc.z + 5, hc.z + 5.6, rojoH); B(hc.x + 2, hc.x + 6, 1, 3.4, hc.z + 5, hc.z + 5.6, rojoH);
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { cil(hc.x + sx * 6.3, hc.z + sz * 5.3, 1.1, 0, 5, amaH, { stand: false }); const c = mk(new THREE.ConeGeometry(1.3, 1.8, 16), rojoH, W.group, hc.x + sx * 6.3, 5.9, hc.z + sz * 5.3); }
+  for (let i = 0; i < 6; i++) mk(new THREE.SphereGeometry(0.5, 10, 8), [rojoH, amaH, azH][i % 3], W.group, hc.x - 5 + i * 2, 3.6, hc.z - 5.3);
+  const sH = textSprite('CASTILLO HINCHABLE', { h: 0.7 }); sH.position.set(hc.x, 7.6, hc.z + 5.5); W.group.add(sH);
+  let sqH = 0;
+  // ---------- PISTA DE GOLF ----------
+  const green = mk(new THREE.CircleGeometry(1, 40), M(0x4caf50, 1), W.group, -42, 0.03, -10); green.rotation.x = -Math.PI / 2; green.scale.set(10, 18, 1); green.castShadow = false;
+  const hoyo = V3(-42, 0, -24); const hm = mk(new THREE.CircleGeometry(0.35, 20), M(0x111111), W.group, hoyo.x, 0.05, hoyo.z); hm.rotation.x = -Math.PI / 2;
+  D(hoyo.x - 0.04, hoyo.x + 0.04, 0, 3, hoyo.z - 0.04, hoyo.z + 0.04, blanco); const bandera_ = mk(new THREE.PlaneGeometry(1, 0.6), M(0xe53935, 0.8, { side: THREE.DoubleSide }), W.group, hoyo.x + 0.5, 2.7, hoyo.z); bandera_.castShadow = false;
+  const salida = V3(-42, 0, 4); D(-43, -41, 0, 0.05, 3, 5, M(0x388e3c, 1), { cast: false });
+  const bolaG = mk(new THREE.SphereGeometry(0.15, 14, 10), M(0xffffff, 0.3), W.group, salida.x, 0.15, salida.z);
+  B(-44, -40.5, 0, 0.9, 7, 8, madera); const sG = textSprite('GOLF', { h: 0.7 }); sG.position.set(-42.2, 2.2, 7.5); W.group.add(sG);
+  W.golf = { bola: bolaG, salida, hoyo, mov: null, golpes: 0 };
+  // ---------- AJEDREZ GIGANTE (tres veces el de las nubes) ----------
+  const S = 3.9, C0x = -15.6, C0z = -82, cB = M(0xf5f0e6, 0.5), cN = M(0x263238, 0.5), pB = M(0xfafafa, 0.35, { emissive: 0x202020 }), pN = M(0x1c1c22, 0.3, { metalness: 0.3 });
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) D(C0x + i * S, C0x + (i + 1) * S, 0, 0.08, C0z + j * S, C0z + (j + 1) * S, (i + j) % 2 ? cB : cN, { cast: false });
+  D(C0x - 0.6, C0x + 8 * S + 0.6, 0, 0.06, C0z - 0.6, C0z + 8 * S + 0.6, oro, { cast: false });
+  const fila = ['torre', 'caballo', 'alfil', 'reina', 'rey', 'alfil', 'caballo', 'torre'];
+  const pz = (tipo, lx, lz, mat, mira) => { const { g, h } = piezaAjedrez(tipo, mat); g.scale.setScalar(3); g.position.set(lx, 0.08, lz); g.rotation.y = mira; W.group.add(g); W.circles.push({ x: lx, z: lz, r: 1.35, bottom: 0, top: h * 3, stand: false }); };
+  for (let i = 0; i < 8; i++) { const lx = C0x + (i + 0.5) * S; pz(fila[i], lx, C0z + 7.5 * S, pB, Math.PI); pz('peon', lx, C0z + 6.5 * S, pB, Math.PI); pz('peon', lx, C0z + 1.5 * S, pN, 0); pz(fila[i], lx, C0z + 0.5 * S, pN, 0); }
+  // árboles del jardín
+  for (const [x, z] of [[-55, 30], [-55, 0], [-55, -40], [-30, -45], [30, -45], [55, -40], [55, 0], [-25, 25], [25, 30], [-55, -75], [55, -75]]) { cil(x, z, 0.5, 0, 4, MSM({ map: T.bark, color: 0x7a5a3a })); mk(new THREE.SphereGeometry(2.8, 14, 10), seto, W.group, x, 5.2, z); }
+  luz(0, 8, 14, 0xffe6a8, 25, 30);
+  // ---------- lo que se mueve ----------
+  let cT = 0;
+  W.updaters.push((dt, t) => {
+    cT -= dt; if (cT <= 0) { cT = 0.35; baldosas.forEach(m => m.emissive.setHSL(Math.random(), 1, 0.5)); }
+    bola.rotation.y += dt * 0.8; dl.forEach((L, i) => { L.position.x = -11 + Math.sin(t * 1.3 + i * 2) * 6; L.position.z = -21 + Math.cos(t * 1.1 + i * 2) * 6; });
+    rgb.forEach((m, i) => m.emissive.setHSL((t * 0.15 + i * 0.5) % 1, 1, 0.5)); gl.color.setHSL((t * 0.15) % 1, 1, 0.6);
+    lucesP.forEach((m, i) => m.emissive.setHSL((t * 0.1 + i * 0.25) % 1, 1, 0.55)); lp.forEach((L, i) => L.color.setHSL((t * 0.1 + i * 0.5) % 1, 1, 0.6));
+    bandera_.rotation.y = Math.sin(t * 2) * 0.3;
+    if (sqH > 0) { sqH -= dt; sueloH.mesh.scale.y = 1 - Math.sin(sqH / 0.3 * Math.PI) * 0.25; }
+    if (playing() && P.onGround && Math.abs(P.pos.x - hc.x) < 5.8 && Math.abs(P.pos.z - hc.z) < 4.8 && Math.abs(P.pos.y - 1) < 0.25) { P.vel.y = 14; P.onGround = false; P.plat = null; sqH = 0.3; sfx('jump'); }
+    const G = W.golf; if (G.mov) { G.mov.t += dt; const a = Math.min(1, G.mov.t / G.mov.d), e = 1 - (1 - a) * (1 - a); G.bola.position.set(G.mov.a.x + (G.mov.b.x - G.mov.a.x) * e, 0.15, G.mov.a.z + (G.mov.b.z - G.mov.a.z) * e); if (a >= 1) finGolf(); }
+  });
+  W.barrio = { hc };
+}
+const nearGolf = () => { const G = world && world.golf; return G && !G.mov && playing() && Math.hypot(P.pos.x - G.bola.position.x, P.pos.z - G.bola.position.z) < 2; };
+function golpearGolf() {
+  const G = world.golf; if (!G || G.mov) return; G.golpes++;
+  const a = G.bola.position.clone(), d = G.hoyo.clone().sub(a); d.y = 0; const dist = d.length(); d.normalize();
+  const acierta = Math.random() < (dist < 6 ? 0.75 : 0.4), err = acierta ? 0 : rr(1.2, 3.5) * (Math.random() < 0.5 ? -1 : 1), lejos = acierta ? dist : dist * rr(0.55, 1.15);
+  const b = a.clone().addScaledVector(d, lejos); b.x += -d.z * err; b.z += d.x * err; b.x = clamp(b.x, -51, -33); b.z = clamp(b.z, -27, 7);
+  G.mov = { a, b, t: 0, d: 0.6 + lejos * 0.08, dentro: acierta }; sfx('jump'); showMsg('⛳ ¡Plac!', 700);
+}
+function finGolf() {
+  const G = world.golf, M_ = G.mov; G.mov = null;
+  if (M_.dentro) { sfx('coin'); alegria(2, '🤩'); showMsg(G.golpes === 1 ? '⛳ ¡HOYO EN UNO! ¡Increíble!' : `⛳ ¡Dentro! Lo has metido en ${G.golpes} golpes`, 2600); G.golpes = 0; setTimeout(() => { if (world && world.golf === G) G.bola.position.set(G.salida.x, 0.15, G.salida.z); }, 1500); G.bola.position.set(G.hoyo.x, -0.1, G.hoyo.z); }
+  else showMsg('⛳ ¡Casi! Ve a la bola y vuelve a darle', 1600);
+}
+// ----- en la casa del suelo es lava: si saltas encima del mando, la tele cambia de canal -----
+function ponerPortalBarrio(W) {
+  if (W.portalBarrio) return; W.portalBarrio = true;
+  makePortal(W, { x: 17, y: 2.4, z: 17.5, rotY: 0, color: 0xffc83d, label: 'Barrio de las casas', locked: false, onEnter: () => goTo('barrio') });
+}
+function cambiarCanal(W) {
+  W.canal = ((W.canal || 0) + 1) % 4; W.anuncioT = 0; sfx('coin');
+  showMsg(W.canal === 3 ? '📺 Canal 4: ¡anuncios!' : `📺 Canal ${W.canal + 1}`, 1200);
+}
+
+const BUILDERS = { barrio: buildBarrio, bunker: buildBunker, cueva: buildCueva, ruinas: buildRuinas, hundidas: buildHundidas, nubes: buildNubes, hub: buildHub, bosque: buildBosque, montanas: buildMontanas, desierto: buildDesierto, mar: buildMar, infierno: buildInfierno, mj_casa: buildMjCasa, mj_montana: buildMjMontana, mj_parkour: buildMjParkour, mj_escondite: buildMjEscondite, mj_mates: buildMjMates, mj_plataformas: buildMjPlataformas, mj_laberinto: buildMjLaberinto, fusion: buildFusion, laboratorio: buildLaboratorio, nomos: buildNomos };
 
 // =====================================================================
 //  CAMBIO DE MUNDO
@@ -6801,6 +7084,7 @@ function buildWorld(key) {
   yaw = W.spawnYaw; pitch = 0.25; portalCD = 1.2;
   if (key === 'hub' && llegadaMinijuegos && W.islaMJ) { P.pos.set(W.islaMJ.x, 0, W.islaMJ.z); P.lastSafe.copy(P.pos); yaw = -Math.PI / 2; P.facing = yaw + Math.PI; }
   const vieneDeMJ = llegadaMinijuegos; llegadaMinijuegos = false;
+  if (irACasa === key && W.casa && W.casa.cama) { const c = W.casa.cama; P.pos.set(c.x, (c.y ?? W.heightAt(c.x, c.z)) + 1.2, c.z); P.lastSafe.copy(P.pos); } irACasa = null;
   hero.root.position.copy(P.pos); hero.root.rotation.y = P.facing;
   updateHUD();
   if (MJ[key]) showMsg(`${MJ[key].icono} ${MJ[key].nombre}<br><span style="font-size:19px">${MJ[key].objetivo}</span><br><span style="font-size:16px">Pulsa T para salir</span>`, 5000);
@@ -6808,7 +7092,7 @@ function buildWorld(key) {
   else if (key === 'hub') {
     const next = WORLDS.findIndex((k, i) => unlocked(i) && !save.done[k]);
     showMsg(save.won ? '🏆 ¡Eres el guardián del Árbol!' : next >= 0 ? `Ve al portal ${INFO[WORLDS[next]].icono} ${INFO[WORLDS[next]].nombre}` : '', 3500);
-  } else showMsg(`${INFO[key].icono} ${INFO[key].nombre}<br><span style="font-size:18px">${{ fusion: 'Explora las 5 zonas de los cinco mundos', ruinas: '¡Unas ruinas antiguas escondidas! Busca los cofres, el laberinto y el acertijo', hundidas: '¡Ruinas debajo del lago del Desierto! Bucea hasta el templo hundido', cueva: '¡Una ciudad de mineros debajo del Bosque! Pica minerales y visita el templo', bunker: '¡Un búnker secreto de ajedrez! Los reyes están en el centro', nubes: 'Busca las 5 nubes sagradas y vence al Dragón de las Nubes. ¡Cuidado con no caerte!', laboratorio: '¡Has encontrado un laboratorio secreto!', nomos: 'Una ciudad secreta dentro del volcán. ¡Los nomos son pacíficos!' }[key] || `Busca las 5 ${INFO[key].tesoro.toLowerCase()} ${INFO[key].ti}`}</span>`, 3500);
+  } else showMsg(`${INFO[key].icono} ${INFO[key].nombre}<br><span style="font-size:18px">${{ fusion: 'Explora las 5 zonas de los cinco mundos', ruinas: '¡Unas ruinas antiguas escondidas! Busca los cofres, el laberinto y el acertijo', hundidas: '¡Ruinas debajo del lago del Desierto! Bucea hasta el templo hundido', cueva: '¡Una ciudad de mineros debajo del Bosque! Pica minerales y visita el templo', barrio: '¡Aquí están los portales a tus casas y la supermansión que vendían en la tele!', bunker: '¡Un búnker secreto de ajedrez! Los reyes están en el centro', nubes: 'Busca las 5 nubes sagradas y vence al Dragón de las Nubes. ¡Cuidado con no caerte!', laboratorio: '¡Has encontrado un laboratorio secreto!', nomos: 'Una ciudad secreta dentro del volcán. ¡Los nomos son pacíficos!' }[key] || `Busca las 5 ${INFO[key].tesoro.toLowerCase()} ${INFO[key].ti}`}</span>`, 3500);
 }
 function goTo(key) {
   if (transitioning) return;
@@ -6828,7 +7112,7 @@ const playing = () => started && !shopOpen && (locked || noLock) && !transitioni
 window.addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   const c = (e.code === 'ShiftLeft' || e.code === 'ShiftRight') ? 'Shift' : e.code;
-  if (c === 'KeyE' && !e.repeat && started) { if (shopOpen) closeShop(); else if (nearShop()) openShop(); else if (nearForge()) openForge(); else if (nearDuckMachine()) buyDuck(); else if (nearMisiones()) openMisiones(); else if (nearMagia()) openMagia(); else if (nearRuleta()) girarRuleta(); else if (nearErrante()) openErrante(); else if (nearNomos()) openNomos(); else if (nearVeh()) openVeh(); else if (nearPets()) openPets(); else if (nearPilarTotem()) ponerTotem(); else if (nearRey()) elegirRey(nearRey()); else if (nearTemploCosa()) usarTemploCosa(); else if (nearYetiBot()) usarYetiBot(); else if (nearEnergiaHielo()) cogerEnergiaHielo(); else if (nearPilarPlanta()) ponerPlanta(); else if (nearTiendaMin()) venderMinerales(); else if (nearNPC()) hablarNPC(); else if (nearAltar()) revivirJefe(); else if (nearCasa()) usarCasa(); else if (playing()) { const tr = nearestTrap(), pp = nearestProp(); if (tr) pickTrap(tr); else if (pp) (pp.kind === 'tool' ? pickTool(pp) : pickProp(pp)); } return; }
+  if (c === 'KeyE' && !e.repeat && started) { if (shopOpen) closeShop(); else if (nearShop()) openShop(); else if (nearForge()) openForge(); else if (nearDuckMachine()) buyDuck(); else if (nearMisiones()) openMisiones(); else if (nearMagia()) openMagia(); else if (nearRuleta()) girarRuleta(); else if (nearErrante()) openErrante(); else if (nearNomos()) openNomos(); else if (nearVeh()) openVeh(); else if (nearPets()) openPets(); else if (nearPilarTotem()) ponerTotem(); else if (nearGolf()) golpearGolf(); else if (nearRey()) elegirRey(nearRey()); else if (nearTemploCosa()) usarTemploCosa(); else if (nearYetiBot()) usarYetiBot(); else if (nearEnergiaHielo()) cogerEnergiaHielo(); else if (nearPilarPlanta()) ponerPlanta(); else if (nearTiendaMin()) venderMinerales(); else if (nearNPC()) hablarNPC(); else if (nearAltar()) revivirJefe(); else if (nearCasa()) usarCasa(); else if (playing()) { const tr = nearestTrap(), pp = nearestProp(); if (tr) pickTrap(tr); else if (pp) (pp.kind === 'tool' ? pickTool(pp) : pickProp(pp)); } return; }
   if (/^Digit[0-9]$/.test(c) && !e.repeat && cambiando && !$('inv').classList.contains('hidden')) { // poner el objeto elegido en ese número
     const n = +c[5], pos = n === 0 ? 9 : n - 1, bar = barraNum();
     if (bar[pos] && bar[pos] !== cambiando) { cambiarSitio(cambiando, bar[pos]); sfx('buy'); } else if (!bar[pos]) { const b2 = bar.filter(k => k !== cambiando); b2.push(cambiando); save.barra = b2; persist(); sfx('buy'); }
@@ -7036,7 +7320,7 @@ function updateHUD() {
   renderHotbar();
   { const mj = save.mejoras; $('gear').textContent = `🗡️ ${SWORDS[mj.espada].nombre} · 💪${mj.fuerza} ❤️${mj.vida} 🛡️${mj.defensa}`; }
   { const n = Object.values(save.mochila).reduce((a, b) => a + b, 0); $('bag').innerHTML = n ? `🎒 Mochila: <b>${n}</b> ` + Object.entries(save.mochila).filter(([, c]) => c > 0).map(([k, c]) => `${PROPS[k].icono}${c}`).join(' ') : ''; }
-  $('tes').innerHTML = MJ[k] ? MJ[k].objetivo : k === 'hub' ? `Tienda detrás del tronco<br>⚒️ Mejoras a la derecha<br>🎮 Minijuegos: cruza el puente<br>🎡 Ruleta: al lado de ese puente<br>✨ Magia: el otro puente, detrás a la derecha${misPorCobrar() ? '<br>📜 ¡Misiones por cobrar!' : ''}${save.portalFinal ? '<br>🌀 Portal de la Fusión: puente de detrás de la tienda' + (save.portalNubes ? '<br>☁️ Portal de las Nubes: en la nube de encima' : '<br>☁️ ¿Qué habrá en la nube de encima del portal?') : (() => { const p = progresoFinal(); return `<br>🌀 Portal final: objetos ${p.obj}/${p.totObj} · jefes ${p.jefes}/5`; })()}` : k === 'fusion' ? '🌀 Explora las 5 zonas: bosque, montañas, desierto, mar y lava' : k === 'laboratorio' ? '🤫 ¡Has encontrado el laboratorio secreto!' : k === 'nomos' ? '🤫 La ciudad secreta de los nomos de lava. ¡Son pacíficos!' : k === 'ruinas' ? '🤫 Ruinas antiguas escondidas<br>📜 Acertijo: a la derecha<br>🌀 Laberinto: a la izquierda' : k === 'hundidas' ? '🤫 Ruinas hundidas debajo del lago del Desierto<br>🤿 El templo está en el fondo' : k === 'bunker' ? '🤫 Búnker secreto del ajedrez<br>♚ Los reyes están en el centro' : k === 'cueva' ? '🤫 Ciudad minera debajo del Bosque<br>⛏️ Pica las vetas de las paredes<br>💎 Vende minerales en los puestos<br>🛕 El templo está en el centro' : `${INFO[k].ti} ${INFO[k].tesoro}: <b>${save.tesoros[k].filter(Boolean).length}/5</b>`;
+  $('tes').innerHTML = MJ[k] ? MJ[k].objetivo : k === 'hub' ? `Tienda detrás del tronco<br>⚒️ Mejoras a la derecha<br>🎮 Minijuegos: cruza el puente<br>🎡 Ruleta: al lado de ese puente<br>✨ Magia: el otro puente, detrás a la derecha${misPorCobrar() ? '<br>📜 ¡Misiones por cobrar!' : ''}${save.portalFinal ? '<br>🌀 Portal de la Fusión: puente de detrás de la tienda' + (save.portalNubes ? '<br>☁️ Portal de las Nubes: en la nube de encima' : '<br>☁️ ¿Qué habrá en la nube de encima del portal?') : (() => { const p = progresoFinal(); return `<br>🌀 Portal final: objetos ${p.obj}/${p.totObj} · jefes ${p.jefes}/5`; })()}` : k === 'fusion' ? '🌀 Explora las 5 zonas: bosque, montañas, desierto, mar y lava' : k === 'laboratorio' ? '🤫 ¡Has encontrado el laboratorio secreto!' : k === 'nomos' ? '🤫 La ciudad secreta de los nomos de lava. ¡Son pacíficos!' : k === 'ruinas' ? '🤫 Ruinas antiguas escondidas<br>📜 Acertijo: a la derecha<br>🌀 Laberinto: a la izquierda' : k === 'hundidas' ? '🤫 Ruinas hundidas debajo del lago del Desierto<br>🤿 El templo está en el fondo' : k === 'barrio' ? '🏘️ Barrio de las casas<br>🌀 Portales a tus casas en la plaza<br>🏰 La supermansión está al fondo' : k === 'bunker' ? '🤫 Búnker secreto del ajedrez<br>♚ Los reyes están en el centro' : k === 'cueva' ? '🤫 Ciudad minera debajo del Bosque<br>⛏️ Pica las vetas de las paredes<br>💎 Vende minerales en los puestos<br>🛕 El templo está en el centro' : `${INFO[k].ti} ${INFO[k].tesoro}: <b>${save.tesoros[k].filter(Boolean).length}/5</b>`;
   $('tr').innerHTML = WORLDS.map((w, i) => `<div>${unlocked(i) ? INFO[w].icono : '🔒'} ${INFO[w].nombre} <b>${save.tesoros[w].filter(Boolean).length}/5</b>${save.done[w] ? ' ✅' : ''}${save.jefes[w] ? ' 👑' : ''}</div>`).join('');
 }
 function compassTarget() {
@@ -7065,6 +7349,7 @@ function updateDynamicHUD() {
   else if (nearForge() && !shopOpen) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para abrir la tienda de mejoras'; }
   else if (nearYetiBot() && !shopOpen && !cine) { pr.style.display = 'block'; pr.innerHTML = Object.keys(PIEZAS_BOT).every(k => piezaBot(k)) ? 'Pulsa <kbd>E</kbd> para encender al Yeti Bot 🤖' : 'Pulsa <kbd>E</kbd> para ver qué le falta al Yeti Bot 🤖'; }
   else if (nearEnergiaHielo() && !shopOpen && !cine) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para coger la energía de hielo ❄️'; }
+  else if (nearGolf() && !shopOpen && !cine) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para darle a la bola de golf ⛳'; }
   else if (nearRey() && !shopOpen && !cine) { pr.style.display = 'block'; const col = nearRey(), k = reyDe(col); pr.innerHTML = save.mascotas && save.mascotas[k] && lleva(k) ? `El rey ${col} ya es tu mascota ${MASCOTAS[k].icono}` : `Pulsa <kbd>E</kbd> para llevarte el rey ${col === 'blanco' ? '⚪ blanco' : '⚫ negro'} ${MASCOTAS[k].icono}`; }
   else if (nearTemploCosa() && !shopOpen && !cine) { const q = nearTemploCosa(); pr.style.display = 'block'; pr.innerHTML = q === 'peon' ? 'Pulsa <kbd>E</kbd> para deslizar el peón blanco ♟️' : q === 'canon' ? 'Pulsa <kbd>E</kbd> para disparar el cañón 💥' : q === 'orbe' ? 'Pulsa <kbd>E</kbd> para sacar el cibercorazón del orbe ❤️‍🔥' : 'Pulsa <kbd>E</kbd> para tirar 1 moneda y pedir un deseo ⛲'; }
   else if (nearPilarPlanta() && !shopOpen && !cine) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para poner la planta de frutitas rosas 🌱 encima del pilar del bosque'; }
@@ -7538,6 +7823,49 @@ if (dbg && params.get('barratest')) {
   if (params.get('panel')) { openInv(); click('[data-cambia="bomba"]'); }
 }
 if (dbg && params.get('pilaresinv')) { save.totemDesierto = params.get('pilaresinv') === '1'; save.plantaBosque = save.totemDesierto; save.inv.totem = 0; save.inv.planta = 0; setTimeout(() => { const h = $('invBody').innerHTML, i = h.lastIndexOf('Todavía no los tienes'), s = i >= 0 ? h.slice(i) : ''; document.title = 'falta totem=' + s.includes(TOOLS.totem.nombre) + ' planta=' + s.includes(TOOLS.planta.nombre) + ' seccion=' + (i >= 0); }, 3000); }
+if (dbg && params.get('conportal') && world.key === 'mj_casa') ponerPortalBarrio(world);
+if (dbg && params.get('barriotest') && world.key === 'mj_casa') { // saltar sobre el mando de la tele
+  const r = [], W = world; started = true; noLock = true; (save.secretos = save.secretos || {}).barrio = false;
+  const run = (s) => { for (let i = 0; i < 60 * s; i++) { gameT += 1 / 60; updatePlayer(1 / 60); for (const u of [...W.updaters]) u(1 / 60, gameT); } };
+  const salto = () => { P.pos.set(15.7, 4.5, 8.75); P.vel.set(0, 0, 0); P.onGround = false; run(1.2); };
+  for (let i = 0; i < 3; i++) { salto(); r.push('canal=' + (W.canal + 1)); }
+  r.push('portalAntes=' + !!W.portalBarrio); run(3); r.push('desbloqueado=' + !!save.secretos.barrio + ' portal=' + !!W.portalBarrio);
+  P.pos.set(9, 4, 9); P.vel.set(0, 0, 0); P.onGround = false; run(1); r.push('fueraDelMando=' + (W.canal + 1));
+  const pt = W.portals.find(p => p.label.includes('Barrio')); r.push('portalEnSofa=' + (pt ? pt.y : 'no'));
+  document.title = r.join(' | ');
+}
+if (dbg && params.get('vista') && (world.key === 'barrio' || world.key === 'mj_casa')) { // foto: vista=x,y,z,yaw,pitch (&fp=1 primera persona, &canal=N)
+  const [x, y, z, yw, pt] = params.get('vista').split(',').map(Number); started = true; noLock = true; P.pos.set(x, y, z); P.vel.set(0, 0, 0); yaw = yw; pitch = pt || 0.2; P.facing = yw + Math.PI; hero.root.position.copy(P.pos); hero.root.rotation.y = P.facing;
+  if (params.get('fp')) fp = true; if (params.get('canal')) world.canal = +params.get('canal'); if (params.get('comprada')) { (save.casas = save.casas || {}).barrio = true; refrescarCasa(world); }
+  if (params.get('quieto')) started = false;
+}
+if (dbg && params.get('barrio2test') && world.key === 'barrio') { // portales a tus casas
+  const r = []; save.casas = { bosque: true, nubes: true }; buildWorld('barrio'); r.push('portales=' + world.portals.map(p => p.label).join('/'));
+  const p = world.portals.find(p => p.label.includes('Bosque')); p.onEnter(); r.push('irACasa=' + irACasa);
+  buildWorld('bosque'); const c = world.casa.cama; r.push('enCasa=' + (Math.hypot(P.pos.x - c.x, P.pos.z - c.z) < 0.5) + ' y=' + (P.pos.y - c.y).toFixed(1));
+  document.title = r.join(' | ');
+}
+if (dbg && params.get('barriotest') && world.key === 'barrio') {
+  const r = [], W = world; started = true; noLock = true;
+  const run = (s) => { for (let i = 0; i < 60 * s; i++) { gameT += 1 / 60; updatePlayer(1 / 60); for (const u of [...W.updaters]) u(1 / 60, gameT); } };
+  r.push('portales=' + W.portals.map(p => p.label).join('/'));
+  const c = W.casa; r.push('precio=' + c.C.precio + ' cerrado=' + !!c.bloqueo);
+  P.pos.set(0, 0.3, 3); P.vel.set(0, 0, 0); run(0.5); r.push('aviso=' + nearCasa()); save.coins = 100; usarCasa(); r.push('sinDinero=' + casaMia());
+  save.coins = 50100; usarCasa(); r.push('comprada=' + casaMia() + ' quedan=' + save.coins + ' abierta=' + !c.bloqueo);
+  P.pos.set(0, 0.3, 2); P.vel.set(0, 0, 0); for (let i = 0; i < 120; i++) { keys.KeyW = true; yaw = 0; run(1 / 60); } keys.KeyW = false; r.push('dentro z=' + P.pos.z.toFixed(1));
+  // subir las dos escaleras
+  P.pos.set(-22.2, 0.3, -2.5); P.vel.set(0, 0, 0); for (let i = 0; i < 60 * 7; i++) { keys.KeyW = true; yaw = 0; run(1 / 60); } keys.KeyW = false; r.push('piso1 y=' + P.pos.y.toFixed(1));
+  P.pos.set(22.2, 6.3, -2.5); P.vel.set(0, 0, 0); for (let i = 0; i < 60 * 7; i++) { keys.KeyW = true; yaw = 0; run(1 / 60); } keys.KeyW = false; r.push('piso2 y=' + P.pos.y.toFixed(1));
+  P.pos.set(-5, 13.5, -25); P.vel.set(0, 0, 0); run(1); r.push('cama=' + nearCasa());
+  // castillo hinchable
+  const hc = W.barrio.hc; P.pos.set(hc.x, 2, hc.z); P.vel.set(0, 0, 0); P.onGround = false; let maxY = 0; for (let i = 0; i < 180; i++) { run(1 / 60); maxY = Math.max(maxY, P.pos.y); } r.push('rebote=' + maxY.toFixed(1));
+  // piscina
+  P.pos.set(37, 0.5, -14); P.vel.set(0, 0, 0); run(1.5); r.push('nada=' + !!P.swim + ' y=' + P.pos.y.toFixed(1));
+  // golf
+  const G = W.golf; P.pos.set(G.bola.position.x + 1, 0.2, G.bola.position.z); P.vel.set(0, 0, 0); P.swim = false; run(0.3); r.push('golf=' + nearGolf()); let n = 0;
+  for (; n < 12; n++) { P.pos.set(G.bola.position.x + 1, 0.2, G.bola.position.z); golpearGolf(); run(3); if (G.golpes === 0) break; } r.push('metida en ' + (n + 1) + ' intentos');
+  document.title = r.join(' | ');
+}
 if (dbg && params.get('abrir') === 'inv') { save.inv = { tirachinas: 1, trampa: 2, prismaticos: 1, patito: 4, nieve: 6, linterna: 1, chocolate: 2, bumeran: 1, rapidez: 2, reloj: 1, arpon: 1, aire: 3, cana: 1, bomba: 4, vida: 2, baston: 1 }; save.mochila = { log: 2, crate: 1 }; started = true; renderHotbar(); openInv(); }
 if (dbg && params.get('zoom')) { save.inv.prismaticos = 1; selectSlot(3); P.zoom = true; started = true; }
 if (dbg && params.get('subir') && VEHICULOS[params.get('subir')]) { const k = params.get('subir'); save.inv[k] = 1; P.moto = k; P.vuela = !!VEHICULOS[k].vuela; if (params.get('turbo')) { TR.turboT = 3; TR.marcha = 3; TR.w3T = 2; TR.banCD = 2.5; keys.KeyW = true; } }
