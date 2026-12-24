@@ -7369,23 +7369,7 @@ function buildVideojuego(W) {
     if (R() < 0.35) { const q = mk(new THREE.BoxGeometry(1, 1, 1), MSM({ map: texPixel((g) => { g.fillStyle = '#f9a825'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#5d4037'; g.font = 'bold 12px monospace'; g.fillText('?', 4, 13); }), roughness: 0.8 }), W.group, cx + (R() < 0.5 ? -2.5 : 2.5), y + 3.5, (z0 + z1) / 2); q.castShadow = true; }
     z = z0;
   }
-  // fantasmas que te persiguen (desde el nivel 8): vuelan, son rápidos y van a por ti
-  const fantasmas = [], balas = [];
-  if (nivel >= 8) {
-    const nF = Math.min(5, 2 + Math.floor((nivel - 8) / 2)), plats = W.vjPlat;
-    for (let j = 0; j < nF; j++) {
-      const p = plats[Math.min(plats.length - 1, 3 + Math.floor((j + 0.5) * (plats.length - 4) / nF))];
-      const g = new THREE.Group(), cu = MSM({ color: 0xeceff1, emissive: 0x7e57c2, emissiveIntensity: 0.35, roughness: 0.5 });
-      mk(new THREE.BoxGeometry(0.9, 0.9, 0.8), cu, g, 0, 0, 0);
-      for (let k = 0; k < 3; k++) mk(new THREE.BoxGeometry(0.25, 0.25, 0.7), cu, g, -0.3 + k * 0.3, -0.55, 0); // flecos de abajo
-      for (const s of [-1, 1]) { mk(new THREE.BoxGeometry(0.2, 0.26, 0.05), MSM({ color: 0x000000 }), g, s * 0.2, 0.1, 0.42); mk(new THREE.BoxGeometry(0.08, 0.08, 0.06), MSM({ color: 0xff1744, emissive: 0xff1744 }), g, s * 0.2, 0.12, 0.45); }
-      mk(new THREE.BoxGeometry(0.4, 0.1, 0.05), MSM({ color: 0x000000 }), g, 0, -0.18, 0.42);
-      const alas = [-1, 1].map(s => { const a = new THREE.Group(); a.position.set(s * 0.45, 0.1, 0); g.add(a); mk(new THREE.BoxGeometry(0.6, 0.08, 0.4), MSM({ color: 0x4527a0 }), a, s * 0.3, 0, 0); return a; });
-      const casa = V3(p.x + (j % 2 ? 2 : -2), p.y + 2.2, p.z);
-      g.position.copy(casa); W.group.add(g);
-      fantasmas.push({ g, casa, alas, vivo: true, activo: false, v: Math.min(7.2, 5.6 + (nivel - 8) * 0.2) });
-    }
-  }
+  const fantasmas = [], balas = []; // (los fantasmas que perseguían se quitaron: al niño no le gustaron)
   W.vjBalas = balas; W.vjFantasmas = fantasmas; W.vjTiradores = malos.filter(e => e.tira).length;
   W.vjReset = () => { for (const f of fantasmas) { f.activo = false; f.g.position.copy(f.casa); } for (const b of balas) W.group.remove(b.m); balas.length = 0; };
   // meta: plataforma final con bandera y castillito
@@ -7426,19 +7410,6 @@ function buildVideojuego(W) {
       const b = balas[i]; b.t += dt; b.m.position.addScaledVector(b.v, dt);
       if (b.t > 3.5) { W.group.remove(b.m); balas.splice(i, 1); continue; }
       if (playing() && b.m.position.distanceTo(pc) < 0.65) { reiniciarVJ('🔫 ¡Te ha dado una bala! Vuelves al principio'); break; }
-    }
-    for (const f of fantasmas) { // fantasmas que persiguen
-      if (!f.vivo) { f.g.scale.y = Math.max(0.05, f.g.scale.y - dt * 4); continue; }
-      f.alas.forEach((a, s) => a.rotation.z = (s ? -1 : 1) * Math.sin(t * 14) * 0.6);
-      const d = f.g.position.distanceTo(pc);
-      if (!f.activo) { f.g.position.y = f.casa.y + Math.sin(t * 2 + f.casa.z) * 0.3; if (d < 15 && playing()) { f.activo = true; sfx('no'); } continue; }
-      if (!playing()) continue;
-      const dir = pc.clone().sub(f.g.position); if (dir.length() > 0.01) dir.normalize();
-      f.g.position.addScaledVector(dir, f.v * dt); f.g.rotation.y = Math.atan2(dir.x, dir.z);
-      if (d < 0.85) {
-        if (P.vel.y < 0 && P.pos.y > f.g.position.y - 0.2) { f.vivo = false; P.vel.y = 9; P.onGround = false; sfx('jump'); save.coins += 3; updateHUD(); showMsg('👻 ¡Fantasma chafado! +3 🪙', 900); }
-        else reiniciarVJ('👻 ¡Te ha pillado un fantasma! Vuelves al principio');
-      }
     }
     if (playing() && P.pos.y < minY - 12) reiniciarVJ('😵 ¡Te has caído! Vuelves al principio');
     if (!ganado && playing() && Math.hypot(P.pos.x - meta.x, P.pos.z - meta.z) < 1.6 && Math.abs(P.pos.y - meta.y) < 2) {
@@ -7730,7 +7701,7 @@ function updateHUD() {
   renderHotbar();
   { const mj = save.mejoras; $('gear').textContent = `🗡️ ${SWORDS[mj.espada].nombre} · 💪${mj.fuerza} ❤️${mj.vida} 🛡️${mj.defensa}`; }
   { const n = Object.values(save.mochila).reduce((a, b) => a + b, 0); $('bag').innerHTML = n ? `🎒 Mochila: <b>${n}</b> ` + Object.entries(save.mochila).filter(([, c]) => c > 0).map(([k, c]) => `${PROPS[k].icono}${c}`).join(' ') : ''; }
-  $('tes').innerHTML = MJ[k] ? MJ[k].objetivo : k === 'hub' ? `Tienda detrás del tronco<br>⚒️ Mejoras a la derecha<br>🎮 Minijuegos: cruza el puente<br>🎡 Ruleta: al lado de ese puente<br>✨ Magia: el otro puente, detrás a la derecha${misPorCobrar() ? '<br>📜 ¡Misiones por cobrar!' : ''}${save.portalFinal ? '<br>🌀 Portal de la Fusión: puente de detrás de la tienda' + (save.portalNubes ? '<br>☁️ Portal de las Nubes: en la nube de encima' : '<br>☁️ ¿Qué habrá en la nube de encima del portal?') : (() => { const p = progresoFinal(); return `<br>🌀 Portal final: objetos ${p.obj}/${p.totObj} · jefes ${p.jefes}/5`; })()}` : k === 'fusion' ? '🌀 Explora las 5 zonas: bosque, montañas, desierto, mar y lava' : k === 'laboratorio' ? '🤫 ¡Has encontrado el laboratorio secreto!' : k === 'nomos' ? '🤫 La ciudad secreta de los nomos de lava. ¡Son pacíficos!' : k === 'ruinas' ? '🤫 Ruinas antiguas escondidas<br>📜 Acertijo: a la derecha<br>🌀 Laberinto: a la izquierda' : k === 'hundidas' ? '🤫 Ruinas hundidas debajo del lago del Desierto<br>🤿 El templo está en el fondo' : k === 'videojuego' ? `🎮 Nivel <b>${save.vjNivel || 1}</b><br>🏁 Llega a la bandera<br>👟 Salta encima de los enemigos${(save.vjNivel || 1) >= 5 ? '<br>🔫 ¡Cuidado con los que disparan!' : ''}${(save.vjNivel || 1) >= 8 ? '<br>👻 Los fantasmas te persiguen: ¡corre!' : ''}` : k === 'barrio' ? '🏘️ Barrio de las casas<br>🌀 Portales a tus casas en la plaza<br>🏰 La supermansión está al fondo' : k === 'bunker' ? '🤫 Búnker secreto del ajedrez<br>♚ Los reyes están en el centro' : k === 'cueva' ? '🤫 Ciudad minera debajo del Bosque<br>⛏️ Pica las vetas de las paredes<br>💎 Vende minerales en los puestos<br>🛕 El templo está en el centro' : `${INFO[k].ti} ${INFO[k].tesoro}: <b>${save.tesoros[k].filter(Boolean).length}/5</b>`;
+  $('tes').innerHTML = MJ[k] ? MJ[k].objetivo : k === 'hub' ? `Tienda detrás del tronco<br>⚒️ Mejoras a la derecha<br>🎮 Minijuegos: cruza el puente<br>🎡 Ruleta: al lado de ese puente<br>✨ Magia: el otro puente, detrás a la derecha${misPorCobrar() ? '<br>📜 ¡Misiones por cobrar!' : ''}${save.portalFinal ? '<br>🌀 Portal de la Fusión: puente de detrás de la tienda' + (save.portalNubes ? '<br>☁️ Portal de las Nubes: en la nube de encima' : '<br>☁️ ¿Qué habrá en la nube de encima del portal?') : (() => { const p = progresoFinal(); return `<br>🌀 Portal final: objetos ${p.obj}/${p.totObj} · jefes ${p.jefes}/5`; })()}` : k === 'fusion' ? '🌀 Explora las 5 zonas: bosque, montañas, desierto, mar y lava' : k === 'laboratorio' ? '🤫 ¡Has encontrado el laboratorio secreto!' : k === 'nomos' ? '🤫 La ciudad secreta de los nomos de lava. ¡Son pacíficos!' : k === 'ruinas' ? '🤫 Ruinas antiguas escondidas<br>📜 Acertijo: a la derecha<br>🌀 Laberinto: a la izquierda' : k === 'hundidas' ? '🤫 Ruinas hundidas debajo del lago del Desierto<br>🤿 El templo está en el fondo' : k === 'videojuego' ? `🎮 Nivel <b>${save.vjNivel || 1}</b><br>🏁 Llega a la bandera<br>👟 Salta encima de los enemigos${(save.vjNivel || 1) >= 5 ? '<br>🔫 ¡Cuidado con los que disparan!' : ''}` : k === 'barrio' ? '🏘️ Barrio de las casas<br>🌀 Portales a tus casas en la plaza<br>🏰 La supermansión está al fondo' : k === 'bunker' ? '🤫 Búnker secreto del ajedrez<br>♚ Los reyes están en el centro' : k === 'cueva' ? '🤫 Ciudad minera debajo del Bosque<br>⛏️ Pica las vetas de las paredes<br>💎 Vende minerales en los puestos<br>🛕 El templo está en el centro' : `${INFO[k].ti} ${INFO[k].tesoro}: <b>${save.tesoros[k].filter(Boolean).length}/5</b>`;
   $('tr').innerHTML = WORLDS.map((w, i) => `<div>${unlocked(i) ? INFO[w].icono : '🔒'} ${INFO[w].nombre} <b>${save.tesoros[w].filter(Boolean).length}/5</b>${save.done[w] ? ' ✅' : ''}${save.jefes[w] ? ' 👑' : ''}</div>`).join('');
 }
 function compassTarget() {
@@ -8301,10 +8272,7 @@ if (dbg && params.get('vjtest') && world.key === 'videojuego') { // se pueden pa
     let balasVistas = 0, fantActivos = 0, fantPilla = false;
     for (const p of W.vjPlat) { P.pos.set(p.x, p.y, p.z); P.vel.set(0, 0, 0); P.onGround = true;
       for (let i = 0; i < 72; i++) { run(1 / 60); balasVistas = Math.max(balasVistas, W.vjBalas.length); fantActivos = Math.max(fantActivos, W.vjFantasmas.filter(f => f.activo).length); } }
-    // un fantasma va a por ti: ponerte cerca y ver si te alcanza
-    const f0 = W.vjFantasmas[0];
-    if (f0) { const r0 = reinicios; P.pos.set(f0.casa.x + 6, f0.casa.y - 2, f0.casa.z); P.vel.set(0, 0, 0); run(3); fantPilla = reinicios > r0; }
-    r.push(`nivel${L}: tiradores=${W.vjTiradores} balas=${balasVistas} fantasmas=${W.vjFantasmas.length} activos=${fantActivos} fantasmaTePilla=${fantPilla}`);
+    r.push(`nivel${L}: tiradores=${W.vjTiradores} balas=${balasVistas} fantasmas=${W.vjFantasmas.length}`);
   }
   save.vjNivel = 1;
   document.title = r.join(' | ');
