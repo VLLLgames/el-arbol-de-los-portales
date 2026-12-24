@@ -2594,6 +2594,21 @@ function renderDiario() {
   }).join('');
 }
 $('diarioClose').onclick = closeShop;
+// pieza de ajedrez (para el jardín del templo y el búnker del ajedrez)
+function piezaAjedrez(tipo, mat) {
+  const g = new THREE.Group();
+    const M_ = (geo, y, sx = 1, sy = 1) => { const m = mk(geo, mat, g, 0, y, 0); m.scale.set(sx, sy, sx); return m; };
+    M_(new THREE.CylinderGeometry(0.42, 0.5, 0.25, 20), 0.12); M_(new THREE.CylinderGeometry(0.3, 0.4, 0.2, 20), 0.33);
+    let h = 1.3;
+    if (tipo === 'peon') { M_(new THREE.CylinderGeometry(0.16, 0.28, 0.6, 16), 0.7); M_(new THREE.SphereGeometry(0.26, 16, 12), 1.15); h = 1.4; }
+    else if (tipo === 'torre') { M_(new THREE.CylinderGeometry(0.3, 0.36, 1.1, 16), 0.95); M_(new THREE.CylinderGeometry(0.4, 0.34, 0.3, 16), 1.6); for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2, b = mk(new THREE.BoxGeometry(0.2, 0.22, 0.2), mat, g, Math.cos(a) * 0.3, 1.85, Math.sin(a) * 0.3); } h = 1.9; }
+    else if (tipo === 'caballo') { M_(new THREE.CylinderGeometry(0.26, 0.36, 0.7, 16), 0.75); const c = mk(new THREE.BoxGeometry(0.36, 0.9, 0.5), mat, g, 0, 1.45, 0.05); c.rotation.x = 0.25; const hoc = mk(new THREE.BoxGeometry(0.3, 0.35, 0.65), mat, g, 0, 1.6, 0.4); hoc.rotation.x = 0.5; for (const s of [-1, 1]) mk(new THREE.ConeGeometry(0.07, 0.25, 6), mat, g, s * 0.1, 2.0, -0.05); h = 2.1; }
+    else if (tipo === 'alfil') { M_(new THREE.CylinderGeometry(0.2, 0.34, 1.0, 16), 0.9); M_(new THREE.SphereGeometry(0.3, 16, 12), 1.65, 1, 1.4); M_(new THREE.SphereGeometry(0.09, 10, 8), 2.15); h = 2.2; }
+    else if (tipo === 'reina') { M_(new THREE.CylinderGeometry(0.22, 0.36, 1.3, 16), 1.05); M_(new THREE.CylinderGeometry(0.42, 0.24, 0.35, 16), 1.85); for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; mk(new THREE.SphereGeometry(0.08, 8, 6), mat, g, Math.cos(a) * 0.36, 2.1, Math.sin(a) * 0.36); } M_(new THREE.SphereGeometry(0.15, 12, 10), 2.2); h = 2.4; }
+    else if (tipo === 'rey') { M_(new THREE.CylinderGeometry(0.24, 0.38, 1.4, 16), 1.1); M_(new THREE.CylinderGeometry(0.42, 0.26, 0.35, 16), 1.95); mk(new THREE.BoxGeometry(0.12, 0.6, 0.12), mat, g, 0, 2.45, 0); mk(new THREE.BoxGeometry(0.4, 0.12, 0.12), mat, g, 0, 2.5, 0); h = 2.8; }
+  g.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  return { g, h };
+}
 // ----- más cosas en el templo de las nubes: segundo piso, sofá que rebota, balcón con cañón, observatorio, jardines con ajedrez, trampolín y fuente de los deseos -----
 function addTemploExtras(W, K, y0, yR, M) {
   const top = W.templo.T.top, y1 = y0 + 0.41 * 17, inv = new THREE.MeshBasicMaterial({ visible: false });
@@ -2652,25 +2667,17 @@ function addTemploExtras(W, K, y0, yR, M) {
   for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) K.deco(C0x + i * S, C0x + (i + 1) * S, top + 0.15, yt, C0z + j * S, C0z + (j + 1) * S, (i + j) % 2 ? cB : cN, { cast: false });
   K.deco(C0x - 0.25, C0x + 8 * S + 0.25, top + 0.12, top + 0.18, C0z - 0.25, C0z + 8 * S + 0.25, oro, { cast: false });
   const pieza = (tipo, lx, lz, mat, mira) => {
-    const g = new THREE.Group(); g.position.copy(K.at(lx, yt, lz)); g.rotation.y = K.rotY + mira; W.group.add(g);
-    const M_ = (geo, y, sx = 1, sy = 1) => { const m = mk(geo, mat, g, 0, y, 0); m.scale.set(sx, sy, sx); return m; };
-    M_(new THREE.CylinderGeometry(0.42, 0.5, 0.25, 20), 0.12); M_(new THREE.CylinderGeometry(0.3, 0.4, 0.2, 20), 0.33);
-    let h = 1.3;
-    if (tipo === 'peon') { M_(new THREE.CylinderGeometry(0.16, 0.28, 0.6, 16), 0.7); M_(new THREE.SphereGeometry(0.26, 16, 12), 1.15); h = 1.4; }
-    else if (tipo === 'torre') { M_(new THREE.CylinderGeometry(0.3, 0.36, 1.1, 16), 0.95); M_(new THREE.CylinderGeometry(0.4, 0.34, 0.3, 16), 1.6); for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2, b = mk(new THREE.BoxGeometry(0.2, 0.22, 0.2), mat, g, Math.cos(a) * 0.3, 1.85, Math.sin(a) * 0.3); } h = 1.9; }
-    else if (tipo === 'caballo') { M_(new THREE.CylinderGeometry(0.26, 0.36, 0.7, 16), 0.75); const c = mk(new THREE.BoxGeometry(0.36, 0.9, 0.5), mat, g, 0, 1.45, 0.05); c.rotation.x = 0.25; const hoc = mk(new THREE.BoxGeometry(0.3, 0.35, 0.65), mat, g, 0, 1.6, 0.4); hoc.rotation.x = 0.5; for (const s of [-1, 1]) mk(new THREE.ConeGeometry(0.07, 0.25, 6), mat, g, s * 0.1, 2.0, -0.05); h = 2.1; }
-    else if (tipo === 'alfil') { M_(new THREE.CylinderGeometry(0.2, 0.34, 1.0, 16), 0.9); M_(new THREE.SphereGeometry(0.3, 16, 12), 1.65, 1, 1.4); M_(new THREE.SphereGeometry(0.09, 10, 8), 2.15); h = 2.2; }
-    else if (tipo === 'reina') { M_(new THREE.CylinderGeometry(0.22, 0.36, 1.3, 16), 1.05); M_(new THREE.CylinderGeometry(0.42, 0.24, 0.35, 16), 1.85); for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; mk(new THREE.SphereGeometry(0.08, 8, 6), mat, g, Math.cos(a) * 0.36, 2.1, Math.sin(a) * 0.36); } M_(new THREE.SphereGeometry(0.15, 12, 10), 2.2); h = 2.4; }
-    else if (tipo === 'rey') { M_(new THREE.CylinderGeometry(0.24, 0.38, 1.4, 16), 1.1); M_(new THREE.CylinderGeometry(0.42, 0.26, 0.35, 16), 1.95); mk(new THREE.BoxGeometry(0.12, 0.6, 0.12), mat, g, 0, 2.45, 0); mk(new THREE.BoxGeometry(0.4, 0.12, 0.12), mat, g, 0, 2.5, 0); h = 2.8; }
-    g.traverse(m => { if (m.isMesh) m.castShadow = true; });
-    const p = g.position; W.circles.push({ x: p.x, z: p.z, r: 0.45, bottom: yt, top: yt + h, stand: false });
+    const { g, h } = piezaAjedrez(tipo, mat); g.position.copy(K.at(lx, yt, lz)); g.rotation.y = K.rotY + mira; W.group.add(g);
+    const p = g.position, c = { x: p.x, z: p.z, r: 0.45, bottom: yt, top: yt + h, stand: false }; W.circles.push(c); return { g, c };
   };
   const fila = ['torre', 'caballo', 'alfil', 'reina', 'rey', 'alfil', 'caballo', 'torre'];
+  let peonS = null;
   for (let i = 0; i < 8; i++) {
     const lx = C0x + (i + 0.5) * S;
-    pieza(fila[i], lx, C0z + 0.5 * S, pB, Math.PI / 2 * 0); pieza('peon', lx, C0z + 1.5 * S, pB, 0);
+    pieza(fila[i], lx, C0z + 0.5 * S, pB, Math.PI / 2 * 0); const pw = pieza('peon', lx, C0z + 1.5 * S, pB, 0); if (i === 4) peonS = pw;
     pieza('peon', lx, C0z + 6.5 * S, pN, Math.PI); pieza(fila[i], lx, C0z + 7.5 * S, pN, Math.PI);
   }
+  addPeonSecreto(W, K, peonS, C0x + 4.5 * S, C0z + 1.5 * S, S, yt, cB);
   // fuente de los deseos
   K.col(26, 6, 1.9, top + 0.15, top + 0.9, marmol2); const aguaF = K.mesh(new THREE.CircleGeometry(1.7, 28), cielo, 26, top + 0.86, 6); aguaF.rotation.x = -Math.PI / 2; aguaF.castShadow = false;
   K.col(26, 6, 0.18, top + 0.9, top + 2.2, marmol, { collide: false }); K.mesh(new THREE.SphereGeometry(0.35, 14, 10), luzM, 26, top + 2.4, 6).castShadow = false;
@@ -2696,17 +2703,53 @@ function addTemploExtras(W, K, y0, yR, M) {
   });
   W.templo.cosas = { canon: pCanon, observatorio: tel, fuente: pFuente, K, y1 };
 }
+// ----- secreto del ajedrez: el peón blanco se desliza y abre una trampilla al búnker -----
+function addPeonSecreto(W, K, pw, lx, lz, S, yt, cB) {
+  const abierto = !!(save.secretos && save.secretos.bunker);
+  const p0 = K.at(lx, yt, lz), p1 = K.at(lx, yt, lz + S), hc = p0.clone();
+  // agujero con escaleras que bajan
+  const tex = lienzo(128, 128, (g, w) => { for (let i = 0; i < 8; i++) { const c = 70 - i * 9; g.fillStyle = `rgb(${c},${c},${c + 6})`; g.fillRect(0, i * 16, w, 16); g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(0, i * 16, w, 2); } });
+  const hueco = K.mesh(new THREE.PlaneGeometry(S * 0.9, S * 0.9), new THREE.MeshBasicMaterial({ map: tex }), lx, yt + 0.012, lz); hueco.rotation.order = 'YXZ'; hueco.rotation.x = -Math.PI / 2; hueco.castShadow = false;
+  // tapa de la trampilla (con bisagra en el lado de atrás)
+  const bis = new THREE.Group(); bis.position.copy(K.at(lx, yt, lz - S / 2)); bis.rotation.order = 'YXZ'; bis.rotation.y = K.rotY; W.group.add(bis);
+  const tapa = mk(new THREE.BoxGeometry(S * 0.96, 0.06, S * 0.96), cB, bis, 0, 0.03, S / 2);
+  mk(new THREE.TorusGeometry(0.12, 0.025, 6, 14), MSM({ color: 0x9e9e9e, metalness: 0.8, roughness: 0.3 }), tapa, 0, 0.05, S * 0.32).rotation.x = Math.PI / 2;
+  const P_ = { pw, p0, p1, hc, S, yt, bis, movido: abierto, abre: abierto ? 1 : 0, t: 0, cd: 0 };
+  if (abierto) { pw.g.position.copy(p1); pw.c.x = p1.x; pw.c.z = p1.z; bis.rotation.x = -1.9; }
+  W.peonSecreto = P_;
+  W.updaters.push((dt) => {
+    if (P_.movido && P_.t < 2.2) {
+      P_.t += dt; const a = Math.min(1, P_.t / 1.2), e = a * a * (3 - 2 * a);
+      pw.g.position.lerpVectors(p0, p1, e); pw.c.x = pw.g.position.x; pw.c.z = pw.g.position.z;
+      if (P_.t > 1.2) bis.rotation.x = -1.9 * Math.min(1, (P_.t - 1.2) / 1);
+    }
+    P_.cd = Math.max(0, P_.cd - dt);
+    if (P_.movido && P_.t >= 2.2 || abierto) {
+      if (playing() && !transitioning && P_.cd <= 0 && Math.abs(P.pos.x - hc.x) < S * 0.45 && Math.abs(P.pos.z - hc.z) < S * 0.45 && Math.abs(P.pos.y - yt) < 0.8) {
+        P_.cd = 5; showMsg('♟️ Bajas por las escaleras secretas…', 1500); setTimeout(() => { if (world === W) goTo('bunker'); }, 700);
+      }
+    }
+  });
+}
+function deslizarPeon() {
+  const S_ = world.peonSecreto; if (!S_ || S_.movido) return;
+  S_.movido = true; S_.t = 0; (save.secretos = save.secretos || {}).bunker = true; persist();
+  sfx('chest'); setTimeout(() => sfx('portal'), 1200); shakeK = Math.max(shakeK, 0.25);
+  showMsg('♟️ ¡El peón blanco se desliza… y se abre una trampilla secreta!<br><span style="font-size:18px">Métete en el agujero para bajar</span>', 3500);
+}
 let canonCD = 0;
 function nearTemploCosa() {
   const c = world && world.templo && world.templo.cosas; if (!c || !playing()) return null;
   const cerca = (p, d) => Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < d && Math.abs(P.pos.y - p.y) < 1.8;
   if (cerca(c.canon, 2.2)) return 'canon';
   if (world.templo.corazonBot && world.templo.corazonBot.parent && cerca(world.templo.orbe, 2.4)) return 'orbe';
+  if (world.peonSecreto && !world.peonSecreto.movido && cerca(world.peonSecreto.p0, 1.9)) return 'peon';
   if (cerca(c.fuente, 2.8)) return 'fuente';
   return null;
 }
 function usarTemploCosa() {
   const que = nearTemploCosa(), c = world.templo.cosas, W = world; if (!que) return;
+  if (que === 'peon') { deslizarPeon(); return; }
   if (que === 'orbe') { const g = world.templo.corazonBot; g.parent.remove(g); darPiezaBot('corazon'); return; }
   if (que === 'fuente') {
     if (save.coins < 1) { showMsg('⛲ Necesitas 1 moneda para pedir un deseo', 1800); sfx('no'); return; }
@@ -3775,7 +3818,7 @@ function renderHotbar() {
   $('hotbar').innerHTML = barraNum().map((k, i) => { const n = toolCount(k), t = TOOLS[k], idx = SLOTS.indexOf(k); return `<div class="slot ${save.sel === idx ? 'sel' : ''}" title="${t.nombre}"><span class="k">${i < 10 ? (i + 1) % 10 : ''}</span>${t.icono}${t.cuenta ? `<span class="n">${n}</span>` : ''}</div>`; }).join('');
 }
 function renderInv() {
-  const b = barraNum(), tiene = (k) => toolCount(k) > 0, fuera = SLOTS.filter(k => tiene(k) && !b.includes(k)), faltan = SLOTS.filter(k => !tiene(k) && k !== 'paraguas'); // el paraguas ya no se puede conseguir
+  const b = barraNum(), tiene = (k) => toolCount(k) > 0, fuera = SLOTS.filter(k => tiene(k) && !b.includes(k)), faltan = SLOTS.filter(k => !tiene(k) && k !== 'paraguas' && !(k === 'totem' && save.totemDesierto) && !(k === 'planta' && save.plantaBosque)); // el paraguas ya no se puede conseguir; el tótem y la planta ya puestos en su pilar no faltan
   if (cambiando && !tiene(cambiando)) cambiando = null;
   const card = (k, num) => {
     const i = SLOTS.indexOf(k), n = toolCount(k), t = TOOLS[k], enMano = save.sel === i, marcado = cambiando === k;
@@ -4635,7 +4678,7 @@ function crearErrante(W) {
 function quitarErrante(W) { const E = W.errante; if (!E) return; for (const o of E.objs) W.group.remove(o); W.updaters = W.updaters.filter(f => f !== E.upd); W.errante = null; if (shopOpen && !$('errante').classList.contains('hidden')) closeShop(); }
 let errAviso = false;
 function updateErrante() {
-  const W = world; if (!W || W.mj || W.key === 'laboratorio' || W.key === 'nomos' || W.key === 'ruinas' || W.key === 'hundidas' || W.key === 'cueva') return;
+  const W = world; if (!W || W.mj || W.key === 'laboratorio' || W.key === 'nomos' || W.key === 'ruinas' || W.key === 'hundidas' || W.key === 'cueva' || W.key === 'bunker') return;
   const t = hayTormenta();
   if (t && !W.errante) { crearErrante(W); if (!errAviso) { errAviso = true; showMsg('☂️ ¡Ha llegado Errante, el vendedor de las tormentas!<br><span style="font-size:18px">Búscalo cerca del portal. Solo está mientras dura la tormenta</span>', 4000); } }
   else if (!t && W.errante) { quitarErrante(W); if (errAviso) { errAviso = false; showMsg('☂️ La tormenta se acaba y Errante se va…', 2500); } }
@@ -4695,6 +4738,7 @@ const MASCOTAS = {
   oso: { nombre: 'Oso', icono: '🐻', precio: 220, hab: 'Grande y fuerte: tus ataques hacen un 5 % más de daño.' },
   rana: { nombre: 'Rana', icono: '🐸', precio: 160, hab: 'Saltarina e inquieta: saltas el doble de alto.' },
   camaleon: { nombre: 'Camaleón', icono: '🦎', precio: 200, hab: 'Pulsa G y te camufla: los monstruos no te ven durante 2 segundos.', tecla: true },
+  rey: { nombre: 'Rey de ajedrez', icono: '♚', secreto: true, hab: 'Una mascotita rey de ajedrez del búnker secreto. Puedes elegir si es blanco o negro.' },
   gelatina: { nombre: 'Sr. Gelatina', icono: '🍮', precio: 250, hab: 'Una gelatina con ojos saltones y bigote. Pulsa G y pone gelatina en el suelo: los monstruos que la pisan se quedan pegados 3 segundos.', tecla: true },
 };
 const lleva = (k) => !!(save.mascotas || {})[k] && !(save.dejadas || {})[k]; // todas las compradas te acompañan menos las que dejas en casa
@@ -4738,6 +4782,18 @@ function makeMascota(k) {
     for (const s of [-1, 1]) { const o = mk(new THREE.SphereGeometry(0.045, 10, 8), C(0xfff176), g, s * 0.07, 0.28, 0.27); ojo(0, 0, 0.04, 0.018, o); }
     const cola = mk(new THREE.TorusGeometry(0.08, 0.03, 8, 16, Math.PI * 1.6), ver, g, 0, 0.18, -0.26); cola.rotation.y = Math.PI / 2;
     for (const [x, z] of [[-0.1, 0.1], [0.1, 0.1], [-0.1, -0.1], [0.1, -0.1]]) patas.push(mk(new THREE.CylinderGeometry(0.022, 0.022, 0.16, 6), ver, g, x, 0.08, z));
+  } else if (k === 'rey') {
+    const negro = save.reyColor === 'negro', cuerpo = negro ? MSM({ color: 0x1c1c22, roughness: 0.3, metalness: 0.3 }) : MSM({ color: 0xfafafa, roughness: 0.35, emissive: 0x202020 });
+    const cara = negro ? C(0xffffff, { roughness: 0.3 }) : C(0x111111, { roughness: 0.2 }), oro = MSM({ color: 0xffc83d, metalness: 0.8, roughness: 0.3 });
+    const c = new THREE.Group(); g.add(c); A.cuerpo = c;
+    mk(new THREE.CylinderGeometry(0.15, 0.18, 0.07, 18), cuerpo, c, 0, 0.06, 0); mk(new THREE.CylinderGeometry(0.1, 0.14, 0.05, 18), cuerpo, c, 0, 0.12, 0);
+    mk(new THREE.CylinderGeometry(0.07, 0.11, 0.24, 16), cuerpo, c, 0, 0.26, 0); mk(new THREE.CylinderGeometry(0.13, 0.08, 0.06, 16), cuerpo, c, 0, 0.4, 0);
+    mk(new THREE.SphereGeometry(0.11, 16, 12), cuerpo, c, 0, 0.5, 0);
+    mk(new THREE.BoxGeometry(0.04, 0.16, 0.04), oro, c, 0, 0.67, 0); mk(new THREE.BoxGeometry(0.12, 0.04, 0.04), oro, c, 0, 0.69, 0); // cruz de la corona
+    mk(new THREE.TorusGeometry(0.075, 0.015, 6, 18), oro, c, 0, 0.59, 0).rotation.x = Math.PI / 2;
+    for (const s of [-1, 1]) { mk(new THREE.SphereGeometry(0.022, 8, 6), cara, c, s * 0.04, 0.52, 0.1); mk(new THREE.SphereGeometry(0.02, 8, 6), MSM({ color: 0xff8fb0, roughness: 0.6 }), c, s * 0.075, 0.48, 0.085).scale.z = 0.4; }
+    mk(new THREE.TorusGeometry(0.03, 0.008, 6, 12, Math.PI), cara, c, 0, 0.475, 0.105).rotation.z = Math.PI; // sonrisa
+    for (const s of [-1, 1]) patas.push(mk(new THREE.SphereGeometry(0.045, 8, 6), cuerpo, g, s * 0.08, 0.025, 0.06));
   } else if (k === 'gelatina') {
     const gel = MSM({ color: 0xff3b6b, roughness: 0.15, transparent: true, opacity: 0.72, emissive: 0x550018, emissiveIntensity: 0.4 }), bla = C(0xffffff, { roughness: 0.3 }), neg = C(0x1a1a1a);
     const cuerpo = new THREE.Group(); g.add(cuerpo); A.cuerpo = cuerpo;
@@ -4761,7 +4817,7 @@ function buildTiendaMascotas(W, x, z) {
   signBoard(W, 'MASCOTAS', x - 3.0, 4.9, z, -Math.PI / 2);
   addBox(W, x - 1.9, 0.6, z, 0.8, 1, 3, madera); // mostrador
   // las 6 mascotas sobre cojines
-  const giran = [], ks = Object.keys(MASCOTAS);
+  const giran = [], ks = Object.keys(MASCOTAS).filter(k => !MASCOTAS[k].secreto);
   ks.forEach((k, i) => {
     const px = x + 1.6, pz = z - 2.8 + i * 1.25;
     mk(new THREE.CylinderGeometry(0.5, 0.55, 0.3, 18), paja, W.group, px, 0.35, pz);
@@ -4778,9 +4834,10 @@ const nearPets = () => world && world.petTienda && Math.hypot(P.pos.x - world.pe
 function openPets() { shopOpen = true; P.zoom = false; renderPets(); $('pets').classList.remove('hidden'); for (const k in keys) keys[k] = false; if (document.pointerLockElement) document.exitPointerLock(); }
 function renderPets() {
   $('petsCoins').textContent = save.coins; const mias = save.mascotas || {};
-  $('petsBody').innerHTML = `<div class="invGrid">${Object.entries(MASCOTAS).map(([id, d]) => {
+  $('petsBody').innerHTML = `<div class="invGrid">${Object.entries(MASCOTAS).filter(([id, d]) => !d.secreto || mias[id]).map(([id, d]) => {
     const tiene = !!mias[id], va = lleva(id), precio = rebaja(d.precio);
-    const btn = !tiene ? `<button data-pbuy="${id}" ${save.coins < precio ? 'disabled' : ''}>🪙 ${precio}</button>` : va ? `<button data-pdej="${id}">✔ Te acompaña (dejarla en casa)</button>` : `<button data-pusa="${id}">🐾 Llevármela</button>`;
+    const color = id === 'rey' ? `<button data-prey="blanco" style="background:${save.reyColor !== 'negro' ? '#fff' : '#cfd8dc'}">⚪ Blanco</button><button data-prey="negro" style="background:${save.reyColor === 'negro' ? '#fff' : '#cfd8dc'}">⚫ Negro</button>` : '';
+    const btn = color + (!tiene ? `<button data-pbuy="${id}" ${save.coins < precio ? 'disabled' : ''}>🪙 ${precio}</button>` : va ? `<button data-pdej="${id}">✔ Te acompaña (dejarla en casa)</button>` : `<button data-pusa="${id}">🐾 Llevármela</button>`);
     return `<div class="card ${va ? 'owned' : ''}"><div class="ic">${d.icono}</div><div class="nm">${d.nombre}</div><div class="ds">${d.hab}</div>${btn}</div>`;
   }).join('')}</div>`;
 }
@@ -4790,6 +4847,7 @@ function comprarMascota(id) {
   save.coins -= precio; (save.mascotas = save.mascotas || {})[id] = true; if (save.dejadas) delete save.dejadas[id]; persist(); sfx('buy'); alegria(2, '🥰'); updateHUD(); renderPets();
   showMsg(`${d.icono} ¡${d.nombre} es tu mascota! Te seguirá a todas partes.${d.tecla ? ' Pulsa G para usar su habilidad.' : ''}`, 3000);
 }
+function colorRey(c) { save.reyColor = c; persist(); if (petsJ.rey) { scene.remove(petsJ.rey.g); delete petsJ.rey; } sfx('jump'); }
 function elegirMascota(id, va) { save.dejadas = save.dejadas || {}; if (va) delete save.dejadas[id]; else save.dejadas[id] = true; persist(); sfx('jump'); renderPets(); }
 // la mascota te sigue y usa su habilidad
 // las mascotas te siguen y usan su habilidad
@@ -6387,7 +6445,7 @@ function ponerPlanta() {
 }
 $('vehClose').onclick = () => closeShop();
 $('veh').addEventListener('click', (e) => { const d = e.target.dataset || {}; if (d.vbuy) comprarVeh(d.vbuy); });
-$('pets').addEventListener('click', (e) => { const d = e.target.dataset || {}; if (d.pbuy) comprarMascota(d.pbuy); else if (d.pusa) elegirMascota(d.pusa, true); else if (d.pdej) elegirMascota(d.pdej, false); });
+$('pets').addEventListener('click', (e) => { const d = e.target.dataset || {}; if (d.pbuy) comprarMascota(d.pbuy); else if (d.pusa) elegirMascota(d.pusa, true); else if (d.pdej) elegirMascota(d.pdej, false); else if (d.prey) { colorRey(d.prey); renderPets(); } });
 $('petsClose').onclick = closeShop;
 // secretos que se abren picando
 function picarSecreto() {
@@ -6620,7 +6678,74 @@ function updateCrater(dt) {
   for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 6), MSM({ color: 0xff8a20, emissive: 0xff5a00, emissiveIntensity: 2 })); b.position.set(C.x, C.y + 0.5, C.z); world.group.add(b); world.shots.push({ kind: 'chispa', mesh: b, v: V3(rr(-4, 4), rr(6, 10), rr(-4, 4)), life: 1.2, g: G, dmg: 0, recto: true, hit: true }); }
 }
 
-const BUILDERS = { cueva: buildCueva, ruinas: buildRuinas, hundidas: buildHundidas, nubes: buildNubes, hub: buildHub, bosque: buildBosque, montanas: buildMontanas, desierto: buildDesierto, mar: buildMar, infierno: buildInfierno, mj_casa: buildMjCasa, mj_montana: buildMjMontana, mj_parkour: buildMjParkour, mj_escondite: buildMjEscondite, mj_mates: buildMjMates, mj_plataformas: buildMjPlataformas, mj_laberinto: buildMjLaberinto, fusion: buildFusion, laboratorio: buildLaboratorio, nomos: buildNomos };
+// =====================================================================
+//  SECRETO: el peón blanco del ajedrez del templo -> BÚNKER DEL AJEDREZ
+// =====================================================================
+INFO.bunker = { nombre: 'Búnker del ajedrez', tesoro: 'Secretos', color: 0xffffff, icono: '♟️', ti: '♟️' };
+function buildBunker(W) {
+  setSky({ noSky: true, bg: 0x08080a, sunCol: 0xffffff, sunI: 0.7, elev: 60, azim: 120, hs: 0xffffff, hg: 0x303030, hi: 1.3, exp: 0.75 });
+  W.fog = new THREE.Fog(0x08080a, 35, 90); W.techo = true; W.heightAt = () => 0; W.killY = -30; W.bounds = 24;
+  const cuadros = (n) => { const tx = lienzo(256, 256, (g, w) => { const s = w / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { g.fillStyle = (i + j) % 2 ? '#f2efe8' : '#1b1b20'; g.fillRect(i * s, j * s, s, s); } }); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; return tx; };
+  const suelo = cuadros(4); suelo.repeat.set(11, 8);
+  const piso = new THREE.Mesh(new THREE.PlaneGeometry(44, 32), MSM({ map: suelo, roughness: 0.25, metalness: 0.2, envMap: studioEnv })); piso.rotation.x = -Math.PI / 2; piso.receiveShadow = true; W.group.add(piso);
+  const blanco = MSM({ color: 0xf5f2ea, roughness: 0.35, emissive: 0x181818 }), negro = MSM({ color: 0x18181c, roughness: 0.3, metalness: 0.3 }), oro = MSM({ color: 0xffc83d, metalness: 0.8, roughness: 0.3 });
+  // paredes a cuadros blancos y negros
+  const tp = cuadros(2); tp.repeat.set(11, 2.5); const tpl = cuadros(2); tpl.repeat.set(8, 2.5);
+  const paredL = MSM({ map: tp, roughness: 0.5 }), paredC = MSM({ map: tpl, roughness: 0.5 });
+  addBox(W, 0, 5, -16.5, 44, 10, 1, paredL); addBox(W, 0, 5, 16.5, 44, 10, 1, paredL); addBox(W, -22.5, 5, 0, 1, 10, 32, paredC); addBox(W, 22.5, 5, 0, 1, 10, 32, paredC);
+  addBox(W, 0, 10.3, 0, 46, 0.6, 34, negro, { collide: false, cast: false });
+  for (const x of [-14, -7, 0, 7, 14]) addBox(W, x, 9.9, 0, 0.6, 0.12, 30, MSM({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.6 }), { collide: false, cast: false });
+  for (const [x, z] of [[0, 0], [-13, -8], [13, -8], [-13, 8], [13, 8]]) { const L = new THREE.PointLight(0xfff6e8, 55, 30, 1.6); L.position.set(x, 8, z); W.group.add(L); }
+  // franjas doradas en las paredes
+  for (const z of [-15.95, 15.95]) addBox(W, 0, 1.0, z, 44, 0.12, 0.1, oro, { collide: false, cast: false });
+  for (const x of [-21.95, 21.95]) addBox(W, x, 1.0, 0, 0.1, 0.12, 32, oro, { collide: false, cast: false });
+  // columnas con forma de torre en las esquinas
+  for (const [x, z, i] of [[-19, -13, 0], [19, -13, 1], [-19, 13, 1], [19, 13, 0]]) { const { g } = piezaAjedrez('torre', i ? negro : blanco); g.scale.setScalar(4.6); g.position.set(x, 0, z); W.group.add(g); W.circles.push({ x, z, r: 2.2, bottom: -1, top: 9, stand: false }); }
+  // estatuas gigantes al fondo: rey y reina blancos y negros
+  [['rey', -6, blanco], ['reina', -2.5, blanco], ['reina', 2.5, negro], ['rey', 6, negro]].forEach(([tp_, x, m]) => {
+    addBox(W, x, 0.4, -13.2, 3, 0.8, 3, m === blanco ? negro : blanco);
+    const { g } = piezaAjedrez(tp_, m); g.scale.setScalar(3); g.position.set(x, 0.8, -13.2); W.group.add(g); W.circles.push({ x, z: -13.2, r: 1.6, bottom: -1, top: 9, stand: false });
+  });
+  // estandartes colgados
+  for (const [x, z, ry, m] of [[-11, -15.9, 0, negro], [11, -15.9, 0, blanco], [-21.9, -5, Math.PI / 2, blanco], [21.9, -5, -Math.PI / 2, negro], [-21.9, 5, Math.PI / 2, negro], [21.9, 5, -Math.PI / 2, blanco]]) {
+    const b = mk(new THREE.PlaneGeometry(2.4, 5), MSM({ color: m === blanco ? 0xf5f2ea : 0x18181c, side: THREE.DoubleSide, roughness: 0.8 }), W.group, x, 6, z); b.rotation.y = ry; b.castShadow = false;
+    const e = mk(new THREE.BoxGeometry(2.7, 0.12, 0.12), oro, W.group, x, 8.55, z); e.rotation.y = ry;
+    const { g } = piezaAjedrez('caballo', m === blanco ? negro : blanco); g.scale.setScalar(0.9); g.position.set(x + Math.sin(ry) * 0.08, 5.3, z + Math.cos(ry) * 0.08); g.rotation.y = ry; W.group.add(g);
+  }
+  // mesas de ajedrez con partidas a medias
+  const tabT = cuadros(8);
+  for (const [x, z] of [[-14, -2], [14, -2], [-14, 5], [14, 5]]) {
+    addBox(W, x, 0.45, z, 0.5, 0.9, 0.5, negro); addBox(W, x, 0.95, z, 2.2, 0.1, 2.2, oro);
+    const tb = mk(new THREE.BoxGeometry(2, 0.04, 2), MSM({ map: tabT, roughness: 0.4 }), W.group, x, 1.02, z); tb.castShadow = false;
+    for (let k = 0; k < 9; k++) { const { g } = piezaAjedrez(['peon', 'torre', 'caballo', 'alfil', 'reina', 'rey'][k % 6], k % 2 ? negro : blanco); g.scale.setScalar(0.13); g.position.set(x - 0.875 + ((k * 3) % 8) * 0.25, 1.04, z - 0.875 + ((k * 5) % 8) * 0.25); W.group.add(g); }
+    for (const s of [-1, 1]) { addBox(W, x + s * 1.7, 0.3, z, 0.8, 0.6, 0.8, s > 0 ? blanco : negro); }
+  }
+  // reloj de ajedrez gigante en la pared de la derecha
+  addBox(W, 21.6, 3.2, 10, 0.8, 2.2, 4.2, negro, { collide: false });
+  for (const s of [-1, 1]) { const esf = mk(new THREE.CircleGeometry(0.85, 24), blanco, W.group, 21.15, 3.2, 10 + s * 1.05); esf.rotation.y = -Math.PI / 2; const ag = mk(new THREE.BoxGeometry(0.05, 0.7, 0.07), oro, W.group, 21.1, 3.45, 10 + s * 1.05); ag.rotation.x = s * 0.6; mk(new THREE.CylinderGeometry(0.15, 0.15, 0.3, 12), oro, W.group, 21.6, 4.45, 10 + s * 1.05); }
+  // en el centro: los dos pedestales con los reyes pequeñitos
+  addBox(W, 0, 0.15, 1, 10, 0.3, 6, oro); const colores = [];
+  [['blanco', -2.2], ['negro', 2.2]].forEach(([col, x]) => {
+    addBox(W, x, 0.8, 1, 1.6, 1.0, 1.6, col === 'blanco' ? negro : blanco);
+    const guard = save.reyColor; save.reyColor = col; const A = makeMascota('rey'); save.reyColor = guard;
+    A.g.scale.setScalar(2.2); A.g.position.set(x, 1.3, 1); W.group.add(A.g); colores.push(A);
+    const et = textSprite(col === 'blanco' ? 'REY BLANCO' : 'REY NEGRO', { h: 0.45, bg: col === 'blanco' ? 'rgba(240,240,240,0.85)' : 'rgba(20,20,25,0.85)', color: col === 'blanco' ? '#111' : '#fff' }); et.position.set(x, 3.4, 1); W.group.add(et);
+    const L = new THREE.PointLight(col === 'blanco' ? 0xffffff : 0xb0b8ff, 10, 6, 2); L.position.set(x, 3, 2); W.group.add(L);
+  });
+  W.reyes = [{ col: 'blanco', x: -2.2, z: 1 }, { col: 'negro', x: 2.2, z: 1 }];
+  W.updaters.push((dt, t) => colores.forEach((A, i) => { A.g.rotation.y = t * 0.8 + i * Math.PI; A.g.position.y = 1.3 + Math.abs(Math.sin(t * 2 + i)) * 0.12; }));
+  const cartel = textSprite('ELIGE TU REY', { h: 0.7, bg: 'rgba(20,20,25,0.85)', color: '#ffd54f' }); cartel.position.set(0, 4.6, 1); W.group.add(cartel);
+  W.spawn.set(0, 0, 11); W.spawnYaw = 0;
+  makePortal(W, { x: 0, y: 0, z: 14.6, rotY: Math.PI, color: 0xffffff, label: 'Volver a las Nubes', locked: false, onEnter: () => goTo('nubes') });
+}
+const nearRey = () => { if (!world || !world.reyes || !playing()) return null; const r = world.reyes.find(r => Math.hypot(P.pos.x - r.x, P.pos.z - (r.z + 1.3)) < 1.6 || Math.hypot(P.pos.x - r.x, P.pos.z - r.z) < 1.9); return r ? r.col : null; };
+function elegirRey(col) {
+  const nuevo = !(save.mascotas || {}).rey; (save.mascotas = save.mascotas || {}).rey = true; if (save.dejadas) delete save.dejadas.rey;
+  colorRey(col); persist(); sfx('buy'); alegria(2, '🥰');
+  showMsg(nuevo ? `♚ ¡Has desbloqueado el rey de ajedrez ${col}! Te seguirá a todas partes.<br><span style="font-size:18px">Puedes cambiarle el color aquí o en la tienda de mascotas</span>` : `♚ Tu rey de ajedrez ahora es ${col}`, 3200);
+}
+
+const BUILDERS = { bunker: buildBunker, cueva: buildCueva, ruinas: buildRuinas, hundidas: buildHundidas, nubes: buildNubes, hub: buildHub, bosque: buildBosque, montanas: buildMontanas, desierto: buildDesierto, mar: buildMar, infierno: buildInfierno, mj_casa: buildMjCasa, mj_montana: buildMjMontana, mj_parkour: buildMjParkour, mj_escondite: buildMjEscondite, mj_mates: buildMjMates, mj_plataformas: buildMjPlataformas, mj_laberinto: buildMjLaberinto, fusion: buildFusion, laboratorio: buildLaboratorio, nomos: buildNomos };
 
 // =====================================================================
 //  CAMBIO DE MUNDO
@@ -6661,7 +6786,7 @@ function buildWorld(key) {
   else if (key === 'hub') {
     const next = WORLDS.findIndex((k, i) => unlocked(i) && !save.done[k]);
     showMsg(save.won ? '🏆 ¡Eres el guardián del Árbol!' : next >= 0 ? `Ve al portal ${INFO[WORLDS[next]].icono} ${INFO[WORLDS[next]].nombre}` : '', 3500);
-  } else showMsg(`${INFO[key].icono} ${INFO[key].nombre}<br><span style="font-size:18px">${{ fusion: 'Explora las 5 zonas de los cinco mundos', ruinas: '¡Unas ruinas antiguas escondidas! Busca los cofres, el laberinto y el acertijo', hundidas: '¡Ruinas debajo del lago del Desierto! Bucea hasta el templo hundido', cueva: '¡Una ciudad de mineros debajo del Bosque! Pica minerales y visita el templo', nubes: 'Busca las 5 nubes sagradas y vence al Dragón de las Nubes. ¡Cuidado con no caerte!', laboratorio: '¡Has encontrado un laboratorio secreto!', nomos: 'Una ciudad secreta dentro del volcán. ¡Los nomos son pacíficos!' }[key] || `Busca las 5 ${INFO[key].tesoro.toLowerCase()} ${INFO[key].ti}`}</span>`, 3500);
+  } else showMsg(`${INFO[key].icono} ${INFO[key].nombre}<br><span style="font-size:18px">${{ fusion: 'Explora las 5 zonas de los cinco mundos', ruinas: '¡Unas ruinas antiguas escondidas! Busca los cofres, el laberinto y el acertijo', hundidas: '¡Ruinas debajo del lago del Desierto! Bucea hasta el templo hundido', cueva: '¡Una ciudad de mineros debajo del Bosque! Pica minerales y visita el templo', bunker: '¡Un búnker secreto de ajedrez! Elige tu rey de ajedrez en el centro', nubes: 'Busca las 5 nubes sagradas y vence al Dragón de las Nubes. ¡Cuidado con no caerte!', laboratorio: '¡Has encontrado un laboratorio secreto!', nomos: 'Una ciudad secreta dentro del volcán. ¡Los nomos son pacíficos!' }[key] || `Busca las 5 ${INFO[key].tesoro.toLowerCase()} ${INFO[key].ti}`}</span>`, 3500);
 }
 function goTo(key) {
   if (transitioning) return;
@@ -6681,7 +6806,7 @@ const playing = () => started && !shopOpen && (locked || noLock) && !transitioni
 window.addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   const c = (e.code === 'ShiftLeft' || e.code === 'ShiftRight') ? 'Shift' : e.code;
-  if (c === 'KeyE' && !e.repeat && started) { if (shopOpen) closeShop(); else if (nearShop()) openShop(); else if (nearForge()) openForge(); else if (nearDuckMachine()) buyDuck(); else if (nearMisiones()) openMisiones(); else if (nearMagia()) openMagia(); else if (nearRuleta()) girarRuleta(); else if (nearErrante()) openErrante(); else if (nearNomos()) openNomos(); else if (nearVeh()) openVeh(); else if (nearPets()) openPets(); else if (nearPilarTotem()) ponerTotem(); else if (nearTemploCosa()) usarTemploCosa(); else if (nearYetiBot()) usarYetiBot(); else if (nearEnergiaHielo()) cogerEnergiaHielo(); else if (nearPilarPlanta()) ponerPlanta(); else if (nearTiendaMin()) venderMinerales(); else if (nearNPC()) hablarNPC(); else if (nearAltar()) revivirJefe(); else if (nearCasa()) usarCasa(); else if (playing()) { const tr = nearestTrap(), pp = nearestProp(); if (tr) pickTrap(tr); else if (pp) (pp.kind === 'tool' ? pickTool(pp) : pickProp(pp)); } return; }
+  if (c === 'KeyE' && !e.repeat && started) { if (shopOpen) closeShop(); else if (nearShop()) openShop(); else if (nearForge()) openForge(); else if (nearDuckMachine()) buyDuck(); else if (nearMisiones()) openMisiones(); else if (nearMagia()) openMagia(); else if (nearRuleta()) girarRuleta(); else if (nearErrante()) openErrante(); else if (nearNomos()) openNomos(); else if (nearVeh()) openVeh(); else if (nearPets()) openPets(); else if (nearPilarTotem()) ponerTotem(); else if (nearRey()) elegirRey(nearRey()); else if (nearTemploCosa()) usarTemploCosa(); else if (nearYetiBot()) usarYetiBot(); else if (nearEnergiaHielo()) cogerEnergiaHielo(); else if (nearPilarPlanta()) ponerPlanta(); else if (nearTiendaMin()) venderMinerales(); else if (nearNPC()) hablarNPC(); else if (nearAltar()) revivirJefe(); else if (nearCasa()) usarCasa(); else if (playing()) { const tr = nearestTrap(), pp = nearestProp(); if (tr) pickTrap(tr); else if (pp) (pp.kind === 'tool' ? pickTool(pp) : pickProp(pp)); } return; }
   if (/^Digit[0-9]$/.test(c) && !e.repeat && cambiando && !$('inv').classList.contains('hidden')) { // poner el objeto elegido en ese número
     const n = +c[5], pos = n === 0 ? 9 : n - 1, bar = barraNum();
     if (bar[pos] && bar[pos] !== cambiando) { cambiarSitio(cambiando, bar[pos]); sfx('buy'); } else if (!bar[pos]) { const b2 = bar.filter(k => k !== cambiando); b2.push(cambiando); save.barra = b2; persist(); sfx('buy'); }
@@ -6889,7 +7014,7 @@ function updateHUD() {
   renderHotbar();
   { const mj = save.mejoras; $('gear').textContent = `🗡️ ${SWORDS[mj.espada].nombre} · 💪${mj.fuerza} ❤️${mj.vida} 🛡️${mj.defensa}`; }
   { const n = Object.values(save.mochila).reduce((a, b) => a + b, 0); $('bag').innerHTML = n ? `🎒 Mochila: <b>${n}</b> ` + Object.entries(save.mochila).filter(([, c]) => c > 0).map(([k, c]) => `${PROPS[k].icono}${c}`).join(' ') : ''; }
-  $('tes').innerHTML = MJ[k] ? MJ[k].objetivo : k === 'hub' ? `Tienda detrás del tronco<br>⚒️ Mejoras a la derecha<br>🎮 Minijuegos: cruza el puente<br>🎡 Ruleta: al lado de ese puente<br>✨ Magia: el otro puente, detrás a la derecha${misPorCobrar() ? '<br>📜 ¡Misiones por cobrar!' : ''}${save.portalFinal ? '<br>🌀 Portal de la Fusión: puente de detrás de la tienda' + (save.portalNubes ? '<br>☁️ Portal de las Nubes: en la nube de encima' : '<br>☁️ ¿Qué habrá en la nube de encima del portal?') : (() => { const p = progresoFinal(); return `<br>🌀 Portal final: objetos ${p.obj}/${p.totObj} · jefes ${p.jefes}/5`; })()}` : k === 'fusion' ? '🌀 Explora las 5 zonas: bosque, montañas, desierto, mar y lava' : k === 'laboratorio' ? '🤫 ¡Has encontrado el laboratorio secreto!' : k === 'nomos' ? '🤫 La ciudad secreta de los nomos de lava. ¡Son pacíficos!' : k === 'ruinas' ? '🤫 Ruinas antiguas escondidas<br>📜 Acertijo: a la derecha<br>🌀 Laberinto: a la izquierda' : k === 'hundidas' ? '🤫 Ruinas hundidas debajo del lago del Desierto<br>🤿 El templo está en el fondo' : k === 'cueva' ? '🤫 Ciudad minera debajo del Bosque<br>⛏️ Pica las vetas de las paredes<br>💎 Vende minerales en los puestos<br>🛕 El templo está en el centro' : `${INFO[k].ti} ${INFO[k].tesoro}: <b>${save.tesoros[k].filter(Boolean).length}/5</b>`;
+  $('tes').innerHTML = MJ[k] ? MJ[k].objetivo : k === 'hub' ? `Tienda detrás del tronco<br>⚒️ Mejoras a la derecha<br>🎮 Minijuegos: cruza el puente<br>🎡 Ruleta: al lado de ese puente<br>✨ Magia: el otro puente, detrás a la derecha${misPorCobrar() ? '<br>📜 ¡Misiones por cobrar!' : ''}${save.portalFinal ? '<br>🌀 Portal de la Fusión: puente de detrás de la tienda' + (save.portalNubes ? '<br>☁️ Portal de las Nubes: en la nube de encima' : '<br>☁️ ¿Qué habrá en la nube de encima del portal?') : (() => { const p = progresoFinal(); return `<br>🌀 Portal final: objetos ${p.obj}/${p.totObj} · jefes ${p.jefes}/5`; })()}` : k === 'fusion' ? '🌀 Explora las 5 zonas: bosque, montañas, desierto, mar y lava' : k === 'laboratorio' ? '🤫 ¡Has encontrado el laboratorio secreto!' : k === 'nomos' ? '🤫 La ciudad secreta de los nomos de lava. ¡Son pacíficos!' : k === 'ruinas' ? '🤫 Ruinas antiguas escondidas<br>📜 Acertijo: a la derecha<br>🌀 Laberinto: a la izquierda' : k === 'hundidas' ? '🤫 Ruinas hundidas debajo del lago del Desierto<br>🤿 El templo está en el fondo' : k === 'bunker' ? '🤫 Búnker secreto del ajedrez<br>♚ Elige tu rey en el centro' : k === 'cueva' ? '🤫 Ciudad minera debajo del Bosque<br>⛏️ Pica las vetas de las paredes<br>💎 Vende minerales en los puestos<br>🛕 El templo está en el centro' : `${INFO[k].ti} ${INFO[k].tesoro}: <b>${save.tesoros[k].filter(Boolean).length}/5</b>`;
   $('tr').innerHTML = WORLDS.map((w, i) => `<div>${unlocked(i) ? INFO[w].icono : '🔒'} ${INFO[w].nombre} <b>${save.tesoros[w].filter(Boolean).length}/5</b>${save.done[w] ? ' ✅' : ''}${save.jefes[w] ? ' 👑' : ''}</div>`).join('');
 }
 function compassTarget() {
@@ -6918,7 +7043,8 @@ function updateDynamicHUD() {
   else if (nearForge() && !shopOpen) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para abrir la tienda de mejoras'; }
   else if (nearYetiBot() && !shopOpen && !cine) { pr.style.display = 'block'; pr.innerHTML = Object.keys(PIEZAS_BOT).every(k => piezaBot(k)) ? 'Pulsa <kbd>E</kbd> para encender al Yeti Bot 🤖' : 'Pulsa <kbd>E</kbd> para ver qué le falta al Yeti Bot 🤖'; }
   else if (nearEnergiaHielo() && !shopOpen && !cine) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para coger la energía de hielo ❄️'; }
-  else if (nearTemploCosa() && !shopOpen && !cine) { const q = nearTemploCosa(); pr.style.display = 'block'; pr.innerHTML = q === 'canon' ? 'Pulsa <kbd>E</kbd> para disparar el cañón 💥' : q === 'orbe' ? 'Pulsa <kbd>E</kbd> para sacar el cibercorazón del orbe ❤️‍🔥' : 'Pulsa <kbd>E</kbd> para tirar 1 moneda y pedir un deseo ⛲'; }
+  else if (nearRey() && !shopOpen && !cine) { pr.style.display = 'block'; pr.innerHTML = `Pulsa <kbd>E</kbd> para elegir el rey ${nearRey() === 'blanco' ? '⚪ blanco' : '⚫ negro'} ♚`; }
+  else if (nearTemploCosa() && !shopOpen && !cine) { const q = nearTemploCosa(); pr.style.display = 'block'; pr.innerHTML = q === 'peon' ? 'Pulsa <kbd>E</kbd> para deslizar el peón blanco ♟️' : q === 'canon' ? 'Pulsa <kbd>E</kbd> para disparar el cañón 💥' : q === 'orbe' ? 'Pulsa <kbd>E</kbd> para sacar el cibercorazón del orbe ❤️‍🔥' : 'Pulsa <kbd>E</kbd> para tirar 1 moneda y pedir un deseo ⛲'; }
   else if (nearPilarPlanta() && !shopOpen && !cine) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para poner la planta de frutitas rosas 🌱 encima del pilar del bosque'; }
   else if (nearTiendaMin() && !shopOpen) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para vender todos tus minerales ⛏️💎'; }
   else if (nearPilarTotem() && !shopOpen && !cine) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para poner el tótem de arcilla 🗿 encima del pilar del desierto'; }
@@ -7389,6 +7515,7 @@ if (dbg && params.get('barratest')) {
   document.title = 'BARRA ' + r.join(' | ');
   if (params.get('panel')) { openInv(); click('[data-cambia="bomba"]'); }
 }
+if (dbg && params.get('pilaresinv')) { save.totemDesierto = params.get('pilaresinv') === '1'; save.plantaBosque = save.totemDesierto; save.inv.totem = 0; save.inv.planta = 0; setTimeout(() => { const h = $('invBody').innerHTML, i = h.lastIndexOf('Todavía no los tienes'), s = i >= 0 ? h.slice(i) : ''; document.title = 'falta totem=' + s.includes(TOOLS.totem.nombre) + ' planta=' + s.includes(TOOLS.planta.nombre) + ' seccion=' + (i >= 0); }, 3000); }
 if (dbg && params.get('abrir') === 'inv') { save.inv = { tirachinas: 1, trampa: 2, prismaticos: 1, patito: 4, nieve: 6, linterna: 1, chocolate: 2, bumeran: 1, rapidez: 2, reloj: 1, arpon: 1, aire: 3, cana: 1, bomba: 4, vida: 2, baston: 1 }; save.mochila = { log: 2, crate: 1 }; started = true; renderHotbar(); openInv(); }
 if (dbg && params.get('zoom')) { save.inv.prismaticos = 1; selectSlot(3); P.zoom = true; started = true; }
 if (dbg && params.get('subir') && VEHICULOS[params.get('subir')]) { const k = params.get('subir'); save.inv[k] = 1; P.moto = k; P.vuela = !!VEHICULOS[k].vuela; if (params.get('turbo')) { TR.turboT = 3; TR.marcha = 3; TR.w3T = 2; TR.banCD = 2.5; keys.KeyW = true; } }
@@ -7931,7 +8058,7 @@ if (dbg && params.get('mascotastest')) {
   if (W.key === 'hub') {
     save.coins = 2000; save.mascotas = {}; save.dejadas = {}; P.pos.set(W.petTienda.x, 0, W.petTienda.z); r.push('cerca=' + nearPets()); openPets();
     for (const id in MASCOTAS) document.querySelector(`[data-pbuy="${id}"]`)?.click();
-    r.push('compradas=' + Object.keys(save.mascotas).length + ' monedas=' + save.coins + ' (esperado ' + (2000 - Object.values(MASCOTAS).reduce((s, m) => s + m.precio, 0) + 10 * 0) + ')');
+    r.push('compradas=' + Object.keys(save.mascotas).length + ' monedas=' + save.coins + ' (esperado ' + (2000 - Object.values(MASCOTAS).filter(m => !m.secreto).reduce((s, m) => s + m.precio, 0) + 10 * 0) + ')');
     r.push('llevas=' + Object.keys(MASCOTAS).filter(lleva).length); document.querySelector('[data-pdej="zorro"]')?.click(); r.push('sinZorro=' + rebaja(100)); document.querySelector('[data-pusa="zorro"]')?.click(); r.push('zorro: lleva=' + lleva('zorro') + ' 100->' + rebaja(100) + ' boton=' + (document.querySelector('[data-vbuy]') ? 'x' : 'ok'));
     closeShop(); openVeh(); r.push('cocheConZorro=' + document.querySelector('[data-vbuy="coche"]').textContent); closeShop(); openShop(); r.push('tienda=' + document.querySelector('#shopGrid button')?.textContent); closeShop();
     save.dejadas = { oso: true }; const d0 = swordDamage(); save.dejadas = {}; r.push('oso=' + (swordDamage() / d0).toFixed(2));
@@ -7948,6 +8075,27 @@ if (dbg && params.get('mascotastest')) {
   document.title = r.join(' | ');
 }
 if (dbg && params.get('verdiario')) { started = true; noLock = true; const n = +params.get('verdiario'); save.diario = {}; if (n >= 1) save.diario.yeti = true; if (n >= 2) save.diario.yetiRey = true; if (n >= 3) save.diario.yetiSirena = true; if (n >= 4) save.diario.yetiTitan = true; if (n >= 5) save.diario.yetiLava = true; if (n >= 6) save.diario.yetiBot = true; openDiario(); }
+if (dbg && params.get('bunkertest') && world.key === 'nubes' && world.peonSecreto) { // peón del ajedrez -> trampilla
+  const r = [], W = world, S_ = W.peonSecreto; started = true; noLock = true;
+  const run = (s) => { for (let i = 0; i < 60 * s; i++) { gameT += 1 / 60; updatePlayer(1 / 60); for (const u of [...W.updaters]) u(1 / 60, gameT); } };
+  P.pos.set(S_.p1.x + (S_.p1.x - S_.p0.x) * 0.3, S_.yt + 0.05, S_.p1.z + (S_.p1.z - S_.p0.z) * 0.3); P.vel.set(0, 0, 0); run(0.5);
+  r.push('cerca=' + nearTemploCosa()); usarTemploCosa(); run(2.6);
+  r.push('peonMovido=' + (S_.pw.g.position.distanceTo(S_.p1) < 0.01) + ' choque=' + (Math.hypot(S_.pw.c.x - S_.p1.x, S_.pw.c.z - S_.p1.z) < 0.01) + ' tapa=' + S_.bis.rotation.x.toFixed(2) + ' guardado=' + !!(save.secretos || {}).bunker + ' otraVez=' + (nearTemploCosa() || 'no'));
+  if (!params.get('foto')) { P.pos.set(S_.hc.x, S_.yt + 0.05, S_.hc.z); P.vel.set(0, 0, 0); run(0.4); r.push('entra=' + (S_.cd > 0)); }
+  if (params.get('foto')) { const dx = S_.p1.x - S_.p0.x, dz = S_.p1.z - S_.p0.z; S_.cd = 999; P.pos.set(S_.hc.x + dz * 2.6 + dx * 1.2, S_.yt + 0.05, S_.hc.z - dx * 2.6 + dz * 1.2); yaw = Math.atan2(P.pos.x - S_.hc.x, P.pos.z - S_.hc.z); pitch = 0.55; P.facing = yaw + Math.PI; }
+  document.title = r.join(' | ');
+}
+if (dbg && params.get('bunkertest') && world.key === 'bunker') {
+  const r = [], W = world; started = true; noLock = true; save.mascotas = {}; save.reyColor = undefined;
+  r.push('reyEnTienda=' + Object.keys(MASCOTAS).filter(k => !MASCOTAS[k].secreto).includes('rey'));
+  P.pos.set(-2.2, 0, 3.3); r.push('cerca=' + nearRey()); elegirRey(nearRey()); r.push('rey=' + !!save.mascotas.rey + ' color=' + save.reyColor + ' lleva=' + lleva('rey'));
+  updateMascota(1 / 60); r.push('sigue=' + !!petsJ.rey);
+  P.pos.set(2.2, 0, 3.3); r.push('cerca2=' + nearRey()); elegirRey(nearRey()); r.push('color=' + save.reyColor + ' rehecho=' + !petsJ.rey); updateMascota(1 / 60);
+  renderPets(); r.push('enPanel=' + $('petsBody').innerHTML.includes('Rey de ajedrez') + ' botones=' + !!document.querySelector('[data-prey="blanco"]'));
+  document.querySelector('[data-prey="blanco"]').click(); r.push('trasClic=' + save.reyColor);
+  if (params.get('foto')) { save.reyColor = params.get('foto'); colorRey(params.get('foto')); P.pos.set(0, 0, 8); yaw = 0; pitch = 0.15; P.facing = Math.PI; }
+  document.title = r.join(' | ');
+}
 if (dbg && params.get('templo2test') && world.key === 'nubes' && world.templo && world.templo.cosas) {
   const r = [], W = world, tp = W.templo, K = tp.K, y0 = tp.y0, y1 = tp.cosas.y1, w = (n, lx, ly, lz) => { const p = K.at(lx, ly, lz); return [n, p.x, ly, p.z]; };
   started = true; noLock = true; (save.casas = save.casas || {}).nubes = true; refrescarCasa(W);
