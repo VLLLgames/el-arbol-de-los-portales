@@ -3593,6 +3593,33 @@ function updateHeld() {
   const k = SLOTS[save.sel] || 'espada'; sword.visible = k === 'espada';
   for (const [t, g] of Object.entries(handTools)) g.visible = t === k && toolCount(t) > 0 && !(t === 'bumeran' && P.bumeranFuera);
 }
+// ----- en primera persona: el brazo y lo que llevas en la mano, abajo a la derecha -----
+scene.add(camera);
+const fpVista = new THREE.Group(); fpVista.scale.setScalar(0.72); camera.add(fpVista); fpVista.visible = false;
+const fpMarco = new THREE.Group(); fpVista.add(fpMarco); // el brazo apunta hacia delante y lo que llevas hacia arriba
+fpMarco.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V3(-1, 0, 0), V3(0, 0, 1), V3(0, 1, 0)));
+const fpBrazo = new THREE.Group(); fpBrazo.position.set(0, 0.645, 0); fpMarco.add(fpBrazo);
+{ const ar = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.3, 4, 10), hero.skin); ar.position.y = -0.37; fpBrazo.add(ar);
+  const sl = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.22, 4, 10), hero.shirt); sl.position.y = -0.08; fpBrazo.add(sl);
+  const ma = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 10), hero.skin); ma.position.y = -0.64; ma.scale.set(0.7, 1, 1); fpBrazo.add(ma);
+  for (let i = 0; i < 4; i++) { const d = new THREE.Mesh(new THREE.CapsuleGeometry(0.014, 0.04, 3, 6), hero.skin); d.position.set(0.03, -0.69, -0.035 + i * 0.023); d.rotation.z = -1.1; fpBrazo.add(d); } }
+let fpClave = '', fpObjeto = null, fpFase = 0;
+function updateVistaFP(dt) {
+  const ver = fp && !P.zoom && !cine && started && !P.moto && !shopOpen && !P.sentado; fpVista.visible = ver; if (!ver) return;
+  const k = SLOTS[save.sel] || 'espada', tiene = k === 'espada' || (handTools[k] && toolCount(k) > 0 && !(k === 'bumeran' && P.bumeranFuera));
+  const clave = k + ':' + (save.mejoras.espada || 0) + ':' + tiene;
+  if (clave !== fpClave) { // copia de lo que tienes en la mano (sin luces)
+    fpClave = clave; if (fpObjeto) fpBrazo.remove(fpObjeto); fpObjeto = null;
+    const orig = k === 'espada' ? sword : tiene ? handTools[k] : null;
+    if (orig) { fpObjeto = orig.clone(true); fpObjeto.visible = true; const luces = []; fpObjeto.traverse(o => { o.castShadow = false; if (o.isLight) luces.push(o); if (o.isMesh || o.isSprite) o.visible = o.visible !== false; }); luces.forEach(l => l.parent.remove(l)); fpBrazo.add(fpObjeto); }
+  }
+  // se balancea al andar y se mueve al atacar o usar algo
+  const v = Math.hypot(P.vel.x, P.vel.z); if (P.onGround && v > 0.5) fpFase += dt * (4 + v); 
+  const bob = P.onGround ? Math.min(1, v / 5) : 0;
+  fpVista.position.set(0.27 + Math.cos(fpFase) * 0.01 * bob, -0.22 + Math.abs(Math.sin(fpFase)) * 0.015 * bob - (P.crouch ? 0.02 : 0), -0.5);
+  const golpe = P.swing > 0 ? Math.sin((1 - P.swing) * Math.PI) : 0;
+  fpVista.rotation.set(-0.25 - golpe * 1.3, 0.18 + golpe * 0.5, 0.12 + golpe * 0.6);
+}
 function selectSlot(i, quiet = false) {
   const k = SLOTS[i]; if (!k) return;
   if (toolCount(k) <= 0) {
@@ -8622,7 +8649,7 @@ function loop() {
     updateEmociones(dt); updateCaravana(dt, time);
     { const d = dentroCaravana(); if (d && !fp) { fp = true; fpCaravana = true; } else if (!d && fpCaravana) { fp = false; fpCaravana = false; } }
     hero.helmet.visible = !!save.owned.casco && P.swim; hero.fins.forEach(f => f.visible = !!save.owned.aletas && P.swim);
-    updateCamera(dt);
+    updateCamera(dt); updateVistaFP(dt);
     updateClima(dt);
     if (P.invul > 0 && !fp) hero.root.visible = Math.floor(time * 14) % 2 === 0;
     hudT -= dt; if (hudT <= 0) { updateDynamicHUD(); hudT = 0.1; }
@@ -8826,6 +8853,7 @@ if (dbg && params.get('peinadostest')) { // peluquería y peinados
   }
   document.title = r.join(' | ');
 }
+if (dbg && params.get('primera')) { fp = true; started = true; noLock = true; if (params.get('golpe')) setInterval(() => { P.swing = +params.get('golpe'); }, 16); }
 if (dbg && params.get('heroe')) { // foto del personaje: &heroe=cara|andar|agachar|saltar &dist=&giro=&alto=
   const h = params.get('heroe'); started = true; fp = false; noLock = true;
   const f = () => { yaw = P.facing + +(params.get('giro') || 0); camDist = +(params.get('dist') || 2.2); pitch = +(params.get('alto') || 0.05);
