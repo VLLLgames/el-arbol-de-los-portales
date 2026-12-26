@@ -1608,7 +1608,7 @@ function hitMonster(m, dmg) {
 function attack() {
   if (SLOTS[save.sel] !== 'espada') { if (playing()) useItem(); return; }
   if (P.atkCD > 0 || !playing()) return;
-  P.atkCD = 0.45; P.swing = 1; sfx('swing');
+  P.atkCD = 0.45; P.swing = 1; sfx('espada');
   if (npcMis && npcMis.def.tipo === 'talar') talarArbol();
   P.facing = Math.atan2(-Math.sin(yaw), -Math.cos(yaw));
   const fx = Math.sin(P.facing), fz = Math.cos(P.facing), area = SWORDS[save.mejoras.espada].area || 0;
@@ -1728,10 +1728,10 @@ function picar() {
   const W = world; let best = null, bd = 2.7;
   for (const v of (W.vetas || [])) { if (v.roto) continue; const d = Math.hypot(v.pos.x - P.pos.x, v.pos.z - P.pos.z); if (d < bd && Math.abs(v.pos.y - (P.pos.y + 1)) < 2.3) { bd = d; best = v; } }
   if (!best) { sfx('swing'); if (gameT - (P.avisoPico || -9) > 3) { P.avisoPico = gameT; showMsg('⛏️ Ponte delante de una veta de mineral de una mina y pica', 1600); } return; }
-  best.hp -= (save.owned.picoDiamante || save.owned.picoFuego) ? 3 : 1; sfx('hit'); best.temblor = 0.25;
+  best.hp -= (save.owned.picoDiamante || save.owned.picoFuego) ? 3 : 1; sfx('roca'); best.temblor = 0.25;
   if (typeof ondaMagia === 'function') ondaMagia(best.pos.clone(), MINERALES[best.mineral].color, 0.12);
   if (best.hp > 0) return;
-  best.roto = true; best.g.visible = false; sfx('chest'); stat('minerales');
+  best.roto = true; best.g.visible = false; sfx('rocaRota'); setTimeout(() => sfx('chest'), 350); stat('minerales');
   const k = `min_${best.mineral}_${W.key}` + (save.owned.picoFuego ? '_f' : ''), d = PROPS[k], cuantos = save.owned.picoFuego ? 3 : save.owned.picoDiamante ? 2 : 1; save.mochila[k] = (save.mochila[k] || 0) + cuantos; persist(); updateHUD(); alegria(1);
   showMsg(`${d.icono} ¡${d.nombre}${cuantos > 1 ? ' x2' : ''}!<br><span style="font-size:18px">Vale ${d.precio} 🪙 en la tienda</span>`, 2200);
 }
@@ -3929,7 +3929,7 @@ function useItem() {
     case 'cana': pescar(); break;
     case 'pico': picar(); break;
     case 'bomba': { const m = makeTool('bomba'); m.scale.setScalar(1.6); lanzarArco('bomba', m, 6); sfx('swing'); gastar(k); break; }
-    case 'baston': { const m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), TM2.fire); disparoRecto('fuego', m, 30, 0, 4, 2); P.useCD = 0.6; sfx('burn'); break; }
+    case 'baston': { const m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 14, 10), TM2.fire); disparoRecto('fuego', m, 30, 0, 4, 2); P.useCD = 0.6; sfx('fuego'); break; }
   }
 }
 function gastar(k) { save.inv[k] = Math.max(0, (save.inv[k] || 0) - 1); persist(); if (save.inv[k] <= 0) selectSlot(0, true); updateHeld(); updateHUD(); }
@@ -4770,16 +4770,16 @@ function usarMagia(k) {
   const TM2 = toolMats(), mult = magMult();
   switch (k) {
     case 'salto': P.saltoT = 25; P.useCD = 0.5; sfx('heal'); showMsg('🦘 ¡Súper salto durante 25 segundos!', 1800); gastar(k); return true;
-    case 'varita': { const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), magiaMat(0xd17cff)); disparoRecto('magia', m, 34, 0, 3 * mult, 1.6); P.useCD = 0.4; sfx('magia'); return true; }
+    case 'varita': { const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), magiaMat(0xd17cff)); disparoRecto('magia', m, 34, 0, 3 * mult, 1.6); P.useCD = 0.4; sfx('varita'); return true; }
     case 'escudo': P.escudoT = 10; P.useCD = 0.5; sfx('magia'); showMsg('🔮 ¡Escudo mágico durante 10 segundos!', 1800); gastar(k); return true;
     case 'invisible': P.invisibleT = 15; P.useCD = 0.5; sfx('magia'); showMsg('👻 ¡Eres invisible durante 15 segundos!', 1800); gastar(k); return true;
     case 'helada': { let n = 0; for (const m of world.monsters) if (!m.dead && Math.hypot(m.x - P.pos.x, m.z - P.pos.z) < 15) { m.trapT = Math.max(m.trapT || 0, 5); m.hielo = 5; n++; } ondaMagia(V3(P.pos.x, P.pos.y + 1, P.pos.z), 0x9be7ff, 1.3); P.useCD = 0.6; sfx('magia'); showMsg(n ? `🧊 ¡Has congelado ${n} monstruo${n > 1 ? 's' : ''}!` : '🧊 No había monstruos cerca', 1600); gastar(k); return true; }
     case 'gigante': P.giganteT = 20; P.useCD = 0.5; sfx('magia'); showMsg('🍄 ¡Eres gigante durante 20 segundos!', 1800); gastar(k); return true;
-    case 'rayo': { faceAim(); const from = V3(P.pos.x, P.pos.y + 1.35, P.pos.z), tg = aimTarget(from, aimDir(), 40); if (!tg) { sfx('no'); showMsg('🌩️ Apunta hacia un monstruo', 1300); P.useCD = 0.3; return true; } rayoMagia(tg.m); hitMonster(tg.m, 6 * mult); P.useCD = 1.0; sfx('boom'); return true; }
+    case 'rayo': { faceAim(); const from = V3(P.pos.x, P.pos.y + 1.35, P.pos.z), tg = aimTarget(from, aimDir(), 40); if (!tg) { sfx('no'); showMsg('🌩️ Apunta hacia un monstruo', 1300); P.useCD = 0.3; return true; } rayoMagia(tg.m); hitMonster(tg.m, 6 * mult); P.useCD = 1.0; sfx('rayo'); return true; }
     case 'escoba': if (world.mj) { sfx('no'); showMsg('🧹 En los minijuegos no se puede volar', 1600); return true; } if (vehVuela()) { P.moto = false; P.vuela = false; } P.vuela = !P.vuela; if (P.vuela) P.moto = false; P.useCD = 0.4; sfx('magia'); showMsg(P.vuela ? '🧹 ¡A volar! Espacio sube y Shift baja' : '🧹 Te has bajado de la escoba', 1800); return true;
     case 'curacion': if (P.hp >= P.maxHp) { showMsg('Ya tienes toda la vida', 1200); return true; } P.hp = P.maxHp; P.useCD = 0.5; sfx('heal'); showMsg('💖 ¡Toda la vida recuperada!', 1500); gastar(k); return true;
     case 'bolafuego': { const m = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 12), TM2.fire); const sh = lanzarArco('bomba', m, 12 * mult); sh.radio = 6.5; sfx('burn'); gastar(k); return true; }
-    case 'estrellas': { for (const i of [-1, 0, 1]) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), magiaMat(0xfff176)); const sh = disparoRecto('estrella', m, 24, 0, 5 * mult, 3); sh.busca = true; sh.v.applyAxisAngle(V3(0, 1, 0), i * 0.3); } P.useCD = 0.8; sfx('magia'); return true; }
+    case 'estrellas': { for (const i of [-1, 0, 1]) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.22), magiaMat(0xfff176)); const sh = disparoRecto('estrella', m, 24, 0, 5 * mult, 3); sh.busca = true; sh.v.applyAxisAngle(V3(0, 1, 0), i * 0.3); } P.useCD = 0.8; sfx('estrellas'); return true; }
     case 'meteoritos': {
       const obj = world.monsters.filter(m => !m.dead && Math.hypot(m.x - P.pos.x, m.z - P.pos.z) < 25).slice(0, 8);
       if (!obj.length) { sfx('no'); showMsg('🌠 No hay monstruos cerca', 1400); return true; }
@@ -7029,7 +7029,7 @@ function picarSecreto() {
   const W = world; let best = null, bd = 3.4;
   for (const s of (W.secretos || [])) { const d = Math.hypot(s.pos.x - P.pos.x, s.pos.z - P.pos.z); if (d < bd && Math.abs(s.pos.y - (P.pos.y + 1)) < 3.5) { bd = d; best = s; } }
   if (!best) return false;
-  best.hp--; sfx('hit'); best.temblor = 0.3; if (typeof ondaMagia === 'function') ondaMagia(best.pos.clone(), 0x40e0ff, 0.15);
+  best.hp--; sfx(best.hp <= 0 ? 'rocaRota' : 'roca'); best.temblor = 0.3; if (typeof ondaMagia === 'function') ondaMagia(best.pos.clone(), 0x40e0ff, 0.15);
   if (best.hp <= 0) { best.hp = 3; best.accion(); } else showMsg(best.hp === 2 ? '🤔 Suena hueca…' : '😮 ¡Se está agrietando!', 1200);
   return true;
 }
@@ -8130,8 +8130,53 @@ function noiseBurst(d, v) {
   const s = actx.createBufferSource(); s.buffer = b; const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1200; const g = actx.createGain(); g.gain.value = v;
   s.connect(f).connect(g).connect(actx.destination); s.start();
 }
+// ruido con filtro (tipo, frecuencia que puede cambiar, cuándo empieza)
+function ruido(d, v, tipo = 'lowpass', f0 = 1200, t0 = 0, f1 = null, q = 1) {
+  const now = actx.currentTime, b = actx.createBuffer(1, Math.floor(actx.sampleRate * d), actx.sampleRate), ch = b.getChannelData(0);
+  for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+  const s = actx.createBufferSource(); s.buffer = b; const fl = actx.createBiquadFilter(); fl.type = tipo; fl.Q.value = q;
+  fl.frequency.setValueAtTime(f0, now + t0); if (f1) fl.frequency.exponentialRampToValueAtTime(f1, now + t0 + d);
+  const g = actx.createGain(); g.gain.setValueAtTime(0.0001, now + t0); g.gain.exponentialRampToValueAtTime(v, now + t0 + Math.min(0.02, d * 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, now + t0 + d);
+  s.connect(fl).connect(g).connect(actx.destination); s.start(now + t0); s.stop(now + t0 + d + 0.05);
+}
 function sfx(k) {
   if (!actx) return;
+  if (k === 'espada') { // ¡shiiing! metálico
+    ruido(0.18, 0.18, 'highpass', 2500, 0, 6000);
+    for (const [f, v] of [[1870, 0.05], [2493, 0.04], [3120, 0.025], [4210, 0.015]]) tone(f * (0.97 + Math.random() * 0.06), 0.03, 0.55, 'triangle', v);
+    return;
+  }
+  if (k === 'roca') { // golpe de pico contra la piedra
+    ruido(0.12, 0.35, 'lowpass', 900, 0); tone(110, 0, 0.15, 'square', 0.06, 55); tone(2600, 0, 0.06, 'square', 0.03);
+    for (let i = 0; i < 4; i++) ruido(0.04, 0.12, 'bandpass', 1500 + Math.random() * 2500, 0.05 + i * 0.03 + Math.random() * 0.02, null, 3);
+    return;
+  }
+  if (k === 'rocaRota') { // la roca se rompe en trozos
+    ruido(0.5, 0.4, 'lowpass', 1400, 0, 200); tone(80, 0, 0.4, 'sawtooth', 0.07, 40);
+    for (let i = 0; i < 9; i++) ruido(0.05, 0.14, 'bandpass', 800 + Math.random() * 3000, 0.04 + i * 0.045 + Math.random() * 0.03, null, 4);
+    return;
+  }
+  if (k === 'fuego') { // ¡fuuush! y chisporroteo
+    ruido(0.55, 0.3, 'bandpass', 300, 0, 2200, 0.8); ruido(0.4, 0.12, 'lowpass', 500, 0.1, 150); tone(90, 0, 0.35, 'sawtooth', 0.04, 60);
+    for (let i = 0; i < 6; i++) ruido(0.02, 0.15, 'highpass', 3000, 0.15 + Math.random() * 0.4);
+    return;
+  }
+  if (k === 'varita') { // chispas mágicas
+    [1568, 1976, 2349, 2637, 3136].forEach((f, i) => tone(f, i * 0.035, 0.3, 'triangle', 0.05, f * 1.03));
+    ruido(0.35, 0.05, 'highpass', 6000, 0.02); tone(784, 0, 0.25, 'sine', 0.05, 1568);
+    return;
+  }
+  if (k === 'rayo') { // zzzap eléctrico y trueno pequeño
+    for (let i = 0; i < 5; i++) tone(1200 - i * 180 + Math.random() * 200, i * 0.03, 0.07, 'sawtooth', 0.06, 200);
+    ruido(0.25, 0.25, 'bandpass', 3000, 0, 800, 2); ruido(0.7, 0.3, 'lowpass', 400, 0.12, 60); tone(60, 0.12, 0.6, 'sine', 0.12, 35);
+    return;
+  }
+  if (k === 'estrellas') { // tintineo de estrellas
+    const notas = [2093, 2349, 2637, 3136, 3520, 4186];
+    for (let i = 0; i < 7; i++) { const f = notas[Math.floor(Math.random() * notas.length)]; tone(f, i * 0.06, 0.45, 'sine', 0.05); tone(f * 2, i * 0.06, 0.2, 'sine', 0.015); }
+    tone(1046, 0, 0.5, 'triangle', 0.04, 2093);
+    return;
+  }
   if (k === 'magia') { [988, 1319, 1760, 2349].forEach((f, i) => tone(f, i * 0.05, 0.25, 'sine', 0.07)); return; }
   if (k === 'coin') { tone(988, 0, 0.08, 'square', 0.05); tone(1319, 0.07, 0.2, 'square', 0.05); }
   else if (k === 'tesoro') [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.35, 'triangle', 0.14));
@@ -8853,6 +8898,7 @@ if (dbg && params.get('peinadostest')) { // peluquería y peinados
   }
   document.title = r.join(' | ');
 }
+if (dbg && params.get('sonidostest')) { initAudio(); const r = []; for (const k of ['espada', 'roca', 'rocaRota', 'fuego', 'varita', 'rayo', 'estrellas']) { try { sfx(k); r.push(k + '=ok'); } catch (e) { r.push(k + '=ERROR ' + e.message); } } document.title = 'audio=' + (actx ? actx.state : 'no') + ' | ' + r.join(' | '); }
 if (dbg && params.get('primera')) { fp = true; started = true; noLock = true; if (params.get('golpe')) setInterval(() => { P.swing = +params.get('golpe'); }, 16); }
 if (dbg && params.get('heroe')) { // foto del personaje: &heroe=cara|andar|agachar|saltar &dist=&giro=&alto=
   const h = params.get('heroe'); started = true; fp = false; noLock = true;
