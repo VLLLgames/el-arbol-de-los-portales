@@ -909,6 +909,7 @@ function animChar(ch, st, dt) {
     const c = Math.cos(ch.phase); kL = 0.05 + mv * (0.15 + 0.85 * Math.max(0, -c)); kR = 0.05 + mv * (0.15 + 0.85 * Math.max(0, c)); }
   if (st.swim) { kL = 0.25 + Math.max(0, Math.sin(ch.phase * 2)) * 0.5; kR = 0.25 + Math.max(0, -Math.sin(ch.phase * 2)) * 0.5; }
   if (st.crouch && st.onGround && !st.swim) { upY = -0.36; legY = 0.6; lL = -1.25 + s * 0.25 * mv; lR = -1.25 - s * 0.25 * mv; kL = kR = 1.45; lean = 0.25; }
+  if (st.sit) { lL = lR = -1.5; kL = kR = 1.5; upY = 0; legY = 0.92; lean = 0; pitch = 0; aL = aR = st.conduce ? -1.1 : -0.35; aZ = 0.12; }
   if (st.wave) { aR = -2.6 + Math.sin(st.t * 6) * 0.25; }
   ch.legs[0].rotation.x = lerp(ch.legs[0].rotation.x, lL, k); ch.legs[1].rotation.x = lerp(ch.legs[1].rotation.x, lR, k);
   if (ch.knees) { ch.knees[0].rotation.x = lerp(ch.knees[0].rotation.x, kL, k); ch.knees[1].rotation.x = lerp(ch.knees[1].rotation.x, kR, k); }
@@ -6209,11 +6210,12 @@ function usarVehiculo(k) {
   if (P.moto) bajarVehiculo();
   P.moto = k; P.vuela = !!V.vuela; P.vehT = 0; P.useCD = 0.4; sfx(V.vuela ? 'magia' : 'buy'); showMsg(V.msg, 2200);
 }
-function bajarVehiculo() { if (vehVuela()) P.vuela = false; P.moto = false; }
+function bajarVehiculo() { if (P.moto === 'caravana') { if (!aparcarCaravana(false)) caravanaAlArbol(); return; } if (vehVuela()) P.vuela = false; P.moto = false; }
 function updateVehiculos(dt) {
-  for (const k in VEHICULOS) if (!vehMesh[k]) { vehMesh[k] = { globo: makeGlobo, coche: makeCoche, alfombra: makeAlfombra, submarino: makeSubmarino, trineo: makeTrineo }[k](); vehMesh[k].visible = false; hero.root.add(vehMesh[k]); }
+  for (const k in VEHICULOS) if (!vehMesh[k]) { vehMesh[k] = { globo: makeGlobo, coche: makeCoche, alfombra: makeAlfombra, submarino: makeSubmarino, trineo: makeTrineo, caravana: makeCaravanaConducir }[k](); vehMesh[k].visible = false; hero.root.add(vehMesh[k]); }
   const V = VEHICULOS[P.moto];
-  if (V && (world.mj || toolCount(P.moto) <= 0)) bajarVehiculo();
+  if (P.moto === 'caravana' && (world.mj || !save.autocaravana)) caravanaAlArbol();
+  else if (V && !V.caravana && (world.mj || toolCount(P.moto) <= 0)) bajarVehiculo();
   if (V && V.vuela && !P.vuela) P.moto = false; // se ha subido a la escoba
   if (P.moto === 'coche' && P.swim) { bajarVehiculo(); showMsg('🚗 ¡El coche no nada! Te has bajado', 1500); }
   if (P.moto === 'trineo' && P.swim) { bajarVehiculo(); showMsg('🛷 ¡El trineo de piedra no flota! Te has bajado', 1500); }
@@ -6271,6 +6273,275 @@ function comprarVeh(id) {
 }
 // ----- trineo de piedra (ruinas hundidas): W lento, WW rápido, WWW rapidísimo (4 s), Shift turbo x2 (4 s), R bananas, salto cargado con Espacio -----
 VEHICULOS.trineo = { mult: 1, msg: '🛷 ¡Trineo de piedra! W lento · WW rápido · WWW rapidísimo · Shift turbo · R bananas · mantén Espacio para saltar más' };
+
+// =====================================================================
+//  REGALOS ESCONDIDOS (10 en cada uno de los 5 mundos) Y AUTOCARAVANA
+// =====================================================================
+const REGALOS_MUNDO = 10, REGALOS_TOTAL = 50, PREMIO_REGALO = 10;
+const regalosDe = (k) => (save.regalos || {})[k] || [];
+const regalosCogidos = () => WORLDS.reduce((s, k) => s + regalosDe(k).length, 0);
+function sitiosRegalos(W) {
+  const R = azarNivel(9001 + WORLDS.indexOf(W.key) * 131), E = EXTRAS[W.key] || {}, mar = W.key === 'mar', land = mar ? { maxR: 95 } : { maxR: 112, ...(E.land || {}) };
+  const out = [];
+  for (let t = 0; t < 4000 && out.length < REGALOS_MUNDO; t++) {
+    const r0 = mar ? (out.length < 3 ? 6 : 30) : 18, r1 = mar && out.length < 3 ? 30 : land.maxR, a = R() * Math.PI * 2, r = r0 + Math.sqrt(R()) * (r1 - r0), x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const h = W.heightAt(x, z); if (land.minH !== undefined && h < land.minH) continue; if (land.maxH !== undefined && h > land.maxH) continue;
+    if (!mar && W.water !== null && h < W.water + 0.2) continue; // en el mar, 3 en la isla y 7 en el fondo
+    if (mar && out.length < 3 && h < (W.water ?? 0) + 0.2) continue;
+    if (Math.hypot(x - W.spawn.x, z - W.spawn.z) < 10 || out.some(p => Math.hypot(p.x - x, p.z - z) < (mar && out.length < 3 ? 8 : 18))) continue;
+    const fy = floorInfo(x, z, h + 30)[0]; if (fy > h + 0.5) continue; // no encima de casas o castillos
+    out.push({ x, z, y: fy });
+  }
+  return out;
+}
+function makeRegaloMesh(i) {
+  const g = new THREE.Group(), cols = [0xe53935, 0x1e88e5, 0x43a047, 0x8e24aa, 0xff9800, 0xec407a], lazo = MSM({ color: [0xffd54f, 0xffffff, 0xffd54f][i % 3], roughness: 0.4, metalness: 0.2 });
+  const caja = MSM({ color: cols[i % cols.length], roughness: 0.5 });
+  mk(new THREE.BoxGeometry(0.6, 0.5, 0.6), caja, g, 0, 0.25, 0); mk(new THREE.BoxGeometry(0.66, 0.12, 0.66), caja, g, 0, 0.53, 0);
+  mk(new THREE.BoxGeometry(0.12, 0.62, 0.67), lazo, g, 0, 0.3, 0); mk(new THREE.BoxGeometry(0.67, 0.62, 0.12), lazo, g, 0, 0.3, 0);
+  for (const s of [-1, 1]) { const b = mk(new THREE.TorusGeometry(0.11, 0.035, 8, 14), lazo, g, s * 0.1, 0.68, 0); b.rotation.y = Math.PI / 2; b.rotation.x = s * 0.5; }
+  const brillo = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.dot, color: 0xfff3a0, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })); brillo.scale.setScalar(2.2); brillo.position.y = 0.4; g.add(brillo);
+  return g;
+}
+function ponerRegalos(W) {
+  if (!WORLDS.includes(W.key)) return;
+  const sit = sitiosRegalos(W), cog = regalosDe(W.key); W.regalos = [];
+  sit.forEach((p, i) => { if (cog.includes(i)) return; const g = makeRegaloMesh(i + WORLDS.indexOf(W.key)); g.position.set(p.x, p.y, p.z); W.group.add(g); W.regalos.push({ i, g, p }); });
+  W.updaters.push((dt, t) => {
+    for (const r of W.regalos) {
+      if (!r.g.parent) continue; r.g.rotation.y = t * 1.2 + r.i; r.g.position.y = r.p.y + 0.15 + Math.abs(Math.sin(t * 2 + r.i)) * 0.2;
+      if (playing() && Math.hypot(P.pos.x - r.p.x, P.pos.z - r.p.z) < 1.3 && Math.abs(P.pos.y - r.p.y) < 2.2) cogerRegalo(W, r);
+    }
+  });
+}
+function cogerRegalo(W, r) {
+  W.group.remove(r.g); save.regalos = save.regalos || {}; (save.regalos[W.key] = save.regalos[W.key] || []).push(r.i);
+  save.coins += PREMIO_REGALO; const n = regalosCogidos(); sfx('chest'); alegria(1.5, '🎁'); updateHUD();
+  if (n >= REGALOS_TOTAL && !save.autocaravana) { save.autocaravana = true; persist(); darAutocaravana(); return; }
+  persist(); showMsg(`🎁 ¡Regalo! +${PREMIO_REGALO} 🪙<br><span style="font-size:18px">Llevas ${n} de ${REGALOS_TOTAL} regalos. Con todos te dan una sorpresa muy grande…</span>`, 2200);
+}
+
+// ----- la autocaravana -----
+// medidas (en metros, mirando hacia +z): ancho x -1.4..1.4, largo z -3.8..3.8, suelo de dentro a 0.6
+const CV = { F: 0.6, asiento: V3(0.6, 0, 2.95), puerta: V3(-1.9, 0, 1.35) };
+const CV_CUESTA = 2.2; // lo más inclinado que puede estar el sitio para aparcar
+const CARAVANA_ARBOL = { mundo: 'hub', x: 12, z: 13.5, ry: 0 };
+const CV_SITIOS = [ // sitios para sentarse: x, z, altura del asiento, hacia dónde mira, por dónde te levantas
+  { k: 'copiloto', x: -0.6, z: 2.95, h: 0.5, f: 0, sx: -0.5, sz: 2.1, txt: 'sentarte en el asiento de delante 💺' },
+  { k: 'bancoA', x: 0.9, z: 1.8, h: 0.45, f: Math.PI, sx: 0.05, sz: 1.8, txt: 'sentarte en el banco 💺' },
+  { k: 'bancoB', x: 0.9, z: 0.55, h: 0.45, f: 0, sx: 0.05, sz: 0.55, txt: 'sentarte en el banco 💺' },
+  { k: 'silla', x: 0.3, z: -0.25, h: 0.5, f: Math.PI / 2, sx: -0.3, sz: -0.25, txt: 'sentarte en la silla del escritorio 🪑' },
+  { k: 'vater', x: -1.0, z: -3.3, h: 0.42, f: 0, sx: -0.65, sz: -2.7, txt: 'sentarte en el váter 🚽' },
+];
+const CV_COSAS = [
+  { k: 'conducir', x: 0.6, z: 2.95, r: 0.9, txt: 'conducir la autocaravana 🚐' },
+  { k: 'portatil', x: 0.55, z: -0.25, r: 0.75, txt: () => (cvEstado.portatil ? 'cerrar' : 'abrir') + ' el ordenador 💻' },
+  { k: 'cocina', x: -0.55, z: -0.3, r: 0.8, txt: () => (cvEstado.fuego ? 'apagar' : 'encender') + ' el fuego de la cocina 🔥' },
+  { k: 'camas', x: 0.25, z: -2.7, r: 1.0, txt: () => (cvEstado.camas ? 'plegar' : 'desplegar') + ' las camas 🛏️' },
+  { k: 'armario', x: 0.3, z: -1.2, r: 0.6, txt: () => (cvEstado.armario ? 'cerrar' : 'abrir') + ' el armario 🚪' },
+];
+const cvEstado = { portatil: false, fuego: false, camas: false, armario: false };
+function texPortatil() {
+  return lienzo(256, 160, (g) => {
+    const gr = g.createLinearGradient(0, 0, 256, 160); gr.addColorStop(0, '#4fc3f7'); gr.addColorStop(1, '#7e57c2'); g.fillStyle = gr; g.fillRect(0, 0, 256, 160);
+    g.fillStyle = '#ffd54f'; g.beginPath(); g.arc(205, 40, 18, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#43a047'; g.beginPath(); g.moveTo(0, 130); g.quadraticCurveTo(80, 90, 160, 125); g.quadraticCurveTo(210, 105, 256, 120); g.lineTo(256, 160); g.lineTo(0, 160); g.fill();
+    const ic = [['#ffca28', 'Juegos'], ['#ef5350', 'Fotos'], ['#66bb6a', 'Mapa'], ['#42a5f5', 'Musica']];
+    ic.forEach(([c, n], i) => { g.fillStyle = c; g.fillRect(14, 12 + i * 30, 22, 20); g.fillStyle = '#fff'; g.font = 'bold 11px sans-serif'; g.fillText(n, 42, 27 + i * 30); });
+    g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(0, 146, 256, 14); g.fillStyle = '#fff'; g.font = 'bold 10px sans-serif'; g.fillText('MI AUTOCARAVANA', 8, 157); g.fillText('12:00', 222, 157);
+  });
+}
+// hace la autocaravana; cols recoge las cajas de choque (en coordenadas de la caravana)
+function makeCaravana(cols) {
+  const g = new THREE.Group(), F = CV.F, P_ = {};
+  const blanco = MSM({ color: 0xf7f7f2, roughness: 0.45 }), azul = MSM({ color: 0x1e88e5, roughness: 0.4 }), naranja = MSM({ color: 0xff8f00, roughness: 0.4 }), gris = MSM({ color: 0x546e7a, roughness: 0.6 });
+  const negro = MSM({ color: 0x1b1b1b, roughness: 0.7 }), cristal = MSM({ color: 0x9fd8ff, transparent: true, opacity: 0.32, roughness: 0.05, depthWrite: false });
+  const madera = MSM({ color: 0xc9a46c, roughness: 0.7 }), suelo = MSM({ color: 0x8d6e63, roughness: 0.8 }), tapiz = MSM({ color: 0x3949ab, roughness: 0.9 }), crema = MSM({ color: 0xfff8e1, roughness: 0.8 }), metal = MSM({ color: 0xcfd8dc, metalness: 0.8, roughness: 0.3 });
+  const B = (x0, x1, y0, y1, z0, z1, mat, col = true, padre = g) => { const m = mk(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat, padre, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); if (col && cols) cols.push({ x0, x1, y0, y1, z0, z1 }); return m; };
+  // chasis, suelo y ruedas
+  B(-1.4, 1.4, 0.35, F, -3.8, 3.8, blanco); B(-1.36, 1.36, F - 0.01, F + 0.005, -3.75, 3.75, suelo, false);
+  for (const x of [-1.22, 1.22]) for (const z of [-2.3, 2.6]) { const r = mk(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 18), negro, g, x, 0.42, z); r.rotation.z = Math.PI / 2; const t = mk(new THREE.CylinderGeometry(0.2, 0.2, 0.32, 12), metal, g, x, 0.42, z); t.rotation.z = Math.PI / 2; }
+  // paredes de fuera (con ventanas y la puerta a la derecha, en -x)
+  B(1.32, 1.4, F, 1.5, -3.8, 3.8, blanco); B(1.32, 1.4, 2.4, 3.1, -3.8, 2.3, blanco); B(1.32, 1.4, 1.5, 2.4, -3.8, -0.2, blanco); B(1.32, 1.4, 1.5, 2.4, 1.8, 2.3, blanco);
+  B(1.34, 1.38, 1.5, 2.4, -0.2, 1.8, cristal, true);
+  B(-1.4, -1.32, F, 3.1, -3.8, -0.9, blanco); B(-1.4, -1.32, F, 1.5, -0.9, 0.9, blanco); B(-1.4, -1.32, 2.4, 3.1, -0.9, 0.9, blanco); B(-1.38, -1.34, 1.5, 2.4, -0.9, 0.9, cristal, true);
+  B(-1.4, -1.32, 2.6, 3.1, 0.9, 1.8, blanco); B(-1.4, -1.32, F, 3.1, 1.8, 2.3, blanco);
+  B(-1.4, 1.4, F, 3.1, -3.8, -3.72, blanco);
+  // cabina, morro, parabrisas y la cama de encima de la cabina
+  for (const s of [-1, 1]) { B(s > 0 ? 1.32 : -1.4, s > 0 ? 1.4 : -1.32, F, 1.4, 2.3, 3.8, blanco); B(s * 1.36 - 0.02, s * 1.36 + 0.02, 1.4, 2.2, 2.3, 3.75, cristal, true); }
+  B(-1.4, 1.4, 0.35, 1.35, 3.8, 4.5, blanco); B(-1.3, 1.3, 1.35, 1.42, 3.8, 4.3, gris, false);
+  { const pb = mk(new THREE.BoxGeometry(2.7, 0.95, 0.04), cristal, g, 0, 1.82, 4.0); pb.rotation.x = -0.45; if (cols) cols.push({ x0: -1.4, x1: 1.4, y0: F, y1: 2.2, z0: 3.72, z1: 3.8 }); }
+  B(-1.4, 1.4, 2.2, 3.2, 2.3, 4.4, blanco); B(-1.4, 1.4, 3.1, 3.2, -3.8, 2.3, blanco);
+  B(-1.3, 1.3, 2.3, 2.5, 2.4, 4.3, MSM({ color: 0x80cbc4, roughness: 0.9 }), false); // colchón de arriba
+  // rayas, faros, matrícula, escalera y aire acondicionado
+  for (const s of [-1, 1]) { B(s * 1.405 - 0.01, s * 1.405 + 0.01, 1.15, 1.3, -3.8, 4.4, azul, false); B(s * 1.405 - 0.01, s * 1.405 + 0.01, 1.3, 1.38, -3.8, 4.4, naranja, false); }
+  for (const s of [-1, 1]) { mk(new THREE.BoxGeometry(0.4, 0.2, 0.05), MSM({ color: 0xfff59d, emissive: 0xffee58, emissiveIntensity: 1.5 }), g, s * 1.0, 1.0, 4.52); mk(new THREE.BoxGeometry(0.25, 0.4, 0.05), MSM({ color: 0xff1744, emissive: 0xd50000, emissiveIntensity: 1 }), g, s * 1.2, 1.2, -3.83); }
+  mk(new THREE.BoxGeometry(0.9, 0.16, 0.05), negro, g, 0, 0.62, 4.53);
+  for (let i = 0; i < 6; i++) mk(new THREE.BoxGeometry(0.5, 0.04, 0.04), metal, g, 0.6, 0.9 + i * 0.4, -3.86);
+  for (const s of [-1, 1]) mk(new THREE.BoxGeometry(0.04, 2.4, 0.04), metal, g, 0.6 + s * 0.25, 2.0, -3.86);
+  B(-0.6, 0.6, 3.2, 3.5, -1.2, 0.2, MSM({ color: 0xeceff1 }), false);
+  // escalón para entrar por la puerta
+  // puerta abierta pegada por fuera
+  { const pu = new THREE.Group(); pu.position.set(-1.42, 0, 1.8); pu.rotation.y = -1.75; g.add(pu); B(-0.04, 0.04, F, 2.6, -0.9, 0, blanco, false, pu); B(-0.05, 0.05, 1.6, 2.2, -0.7, -0.2, cristal, false, pu); }
+  // --- dentro ---
+  // luces del techo
+  for (const z of [-2.5, 0, 2]) mk(new THREE.BoxGeometry(0.8, 0.03, 0.4), MSM({ color: 0xffffff, emissive: 0xfff3d0, emissiveIntensity: 1.2 }), g, 0, 3.08, z);
+  // cabina: asientos, salpicadero y volante
+  for (const x of [-0.6, 0.6]) { B(x - 0.28, x + 0.28, F, F + 0.45, 2.7, 3.2, tapiz); B(x - 0.28, x + 0.28, F + 0.45, F + 1.25, 2.6, 2.72, tapiz); }
+  B(-1.32, 1.32, F, 1.35, 3.45, 3.72, gris); const vol = mk(new THREE.TorusGeometry(0.2, 0.03, 8, 20), negro, g, 0.6, 1.45, 3.4); vol.rotation.x = -0.8;
+  // comedor: dos bancos y una mesa (izquierda, +x)
+  B(0.45, 1.32, F, F + 0.45, 1.55, 2.05, tapiz); B(0.45, 1.32, F + 0.45, F + 1.1, 1.95, 2.05, tapiz);
+  B(0.45, 1.32, F, F + 0.45, 0.3, 0.8, tapiz); B(0.45, 1.32, F + 0.45, F + 1.1, 0.3, 0.4, tapiz);
+  B(0.55, 1.3, F + 0.68, F + 0.74, 0.85, 1.5, madera); B(0.85, 0.95, F, F + 0.68, 1.1, 1.25, metal);
+  // escritorio con el ordenador y su silla
+  B(0.8, 1.32, F + 0.7, F + 0.76, -0.75, 0.25, madera); B(1.25, 1.32, F, F + 0.7, -0.75, 0.25, madera, false);
+  B(0.15, 0.45, F, F + 0.5, -0.4, -0.1, MSM({ color: 0xe53935, roughness: 0.6 })); B(0.08, 0.15, F + 0.5, F + 1.05, -0.4, -0.1, MSM({ color: 0xe53935, roughness: 0.6 }), false);
+  B(0.88, 1.13, F + 0.76, F + 0.78, -0.42, -0.08, MSM({ color: 0x37474f, metalness: 0.5, roughness: 0.4 }), false);
+  { const tapa = new THREE.Group(); tapa.position.set(1.13, F + 0.78, -0.25); g.add(tapa); B(-0.012, 0.0, 0, 0.24, -0.17, 0.17, MSM({ color: 0x37474f, metalness: 0.5, roughness: 0.4 }), false, tapa);
+    const pant = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.21), new THREE.MeshBasicMaterial({ map: texPortatil() })); pant.position.set(-0.014, 0.125, 0); pant.rotation.y = -Math.PI / 2; tapa.add(pant);
+    tapa.rotation.z = Math.PI / 2; P_.tapa = tapa; P_.pantalla = pant; }
+  // armario con dos puertas
+  B(0.75, 1.32, F, F + 2.2, -1.55, -0.85, madera);
+  P_.puertas = [[-1.55, 1], [-0.85, -1]].map(([zh, s]) => { const p = new THREE.Group(); p.position.set(0.74, F, zh); g.add(p); B(-0.03, 0, 0.02, 2.18, s > 0 ? 0 : -0.35, s > 0 ? 0.35 : 0, MSM({ color: 0xb08850, roughness: 0.6 }), false, p); mk(new THREE.SphereGeometry(0.03, 8, 6), metal, p, -0.04, 1.1, s * 0.3); return { p, s }; });
+  for (let i = 0; i < 4; i++) B(1.0, 1.05, F + 1.0, F + 1.75, -1.48 + i * 0.16, -1.42 + i * 0.16, MSM({ color: [0xef5350, 0x66bb6a, 0x42a5f5, 0xffee58][i] }), false);
+  // camas que se despliegan (pegadas a la pared de la izquierda, al fondo)
+  P_.camas = [0.5, 1.45].map((h, j) => { const c = new THREE.Group(); c.position.set(1.32, F + h, -2.72); g.add(c);
+    B(-0.88, 0, -0.06, 0.06, -0.97, 0.97, madera, false, c); B(-0.86, -0.02, 0.06, 0.2, -0.95, 0.95, crema, false, c); B(-0.8, -0.1, 0.2, 0.3, -0.93, -0.6, MSM({ color: 0xffffff }), false, c);
+    B(-0.86, -0.02, 0.2, 0.23, -0.45, 0.95, MSM({ color: j ? 0xef9a9a : 0x90caf9, roughness: 0.9 }), false, c);
+    if (j) B(-0.9, -0.85, 0.06, 0.4, -0.97, 0.97, madera, false, c);
+    c.rotation.z = -Math.PI / 2; return c; });
+  // cocina: encimera, fuegos, fregadero y nevera (derecha, -x)
+  B(-1.32, -0.75, F, F + 0.9, -0.9, 0.75, MSM({ color: 0xeceff1, roughness: 0.5 })); B(-1.32, -0.74, F + 0.9, F + 0.95, -0.9, 0.75, MSM({ color: 0x5d4037, roughness: 0.4 }), false);
+  for (let i = 0; i < 3; i++) mk(new THREE.BoxGeometry(0.02, 0.6, 0.45), MSM({ color: 0xcfd8dc }), g, -0.74, F + 0.45, -0.65 + i * 0.5);
+  P_.fuegos = [];
+  for (const z of [-0.55, -0.1]) { const ar = mk(new THREE.TorusGeometry(0.1, 0.02, 6, 18), negro, g, -1.02, F + 0.97, z); ar.rotation.x = Math.PI / 2;
+    const f = new THREE.Group(); f.position.set(-1.02, F + 0.97, z); g.add(f); f.visible = false;
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, c = mk(new THREE.ConeGeometry(0.025, 0.09, 6), MSM({ color: 0x64b5f6, emissive: 0x1e88e5, emissiveIntensity: 2.5 }), f, Math.cos(a) * 0.09, 0.04, Math.sin(a) * 0.09); c.castShadow = false;
+      const p = mk(new THREE.ConeGeometry(0.015, 0.06, 6), MSM({ color: 0xffb74d, emissive: 0xff6d00, emissiveIntensity: 2.5 }), f, Math.cos(a) * 0.09, 0.1, Math.sin(a) * 0.09); p.castShadow = false; }
+    const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.dot, color: 0x64b5f6, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false })); gl.scale.setScalar(0.5); gl.position.y = 0.06; f.add(gl);
+    P_.fuegos.push(f); }
+  { const olla = mk(new THREE.CylinderGeometry(0.11, 0.1, 0.13, 16), metal, g, -1.02, F + 1.05, -0.55); }
+  B(-1.25, -0.85, F + 0.93, F + 0.96, 0.15, 0.6, metal, false); { const gr = mk(new THREE.CylinderGeometry(0.015, 0.015, 0.25, 6), metal, g, -1.25, F + 1.08, 0.38); }
+  B(-1.32, -0.75, F, F + 1.9, -1.42, -0.92, MSM({ color: 0xf5f5f5, roughness: 0.3, metalness: 0.2 })); B(-0.76, -0.73, F + 0.9, F + 1.5, -1.0, -0.96, metal, false);
+  // baño: paredes con puerta, váter, lavabo con espejo y ducha
+  B(-1.32, -0.3, F, 3.1, -1.5, -1.42, crema); B(-0.34, -0.26, F, 3.1, -3.72, -2.35, crema); B(-0.34, -0.26, 2.4, 3.1, -2.35, -1.5, crema, false);
+  B(-1.25, -0.75, F, F + 0.35, -3.7, -3.1, MSM({ color: 0xffffff, roughness: 0.2 })); B(-1.2, -0.8, F + 0.35, F + 0.42, -3.65, -3.0, MSM({ color: 0xffffff, roughness: 0.2 }), false);
+  B(-1.25, -0.75, F + 0.42, F + 1.0, -3.72, -3.6, MSM({ color: 0xffffff, roughness: 0.2 }), false);
+  B(-1.32, -1.0, F + 0.8, F + 0.9, -2.85, -2.4, MSM({ color: 0xffffff, roughness: 0.2 }), false); B(-1.31, -1.29, F + 1.2, F + 1.8, -2.85, -2.4, MSM({ color: 0xdff3ff, metalness: 0.6, roughness: 0.05, envMap: studioEnv }), false);
+  B(-1.32, -0.8, F, F + 0.05, -2.3, -1.55, MSM({ color: 0xb3e5fc }), false); mk(new THREE.CylinderGeometry(0.06, 0.04, 0.05, 10), metal, g, -1.2, 2.6, -1.9);
+  B(-0.8, -0.78, F + 0.1, 2.7, -2.3, -1.55, MSM({ color: 0x80deea, transparent: true, opacity: 0.6, roughness: 0.5 }), false);
+  g.traverse(o => { if (o.isMesh && o.material !== cristal) o.castShadow = true; });
+  g.userData.P = P_; return g;
+}
+// --- aparcada en el mundo ---
+const cvCS = (C) => [Math.cos(C.ry), Math.sin(C.ry)];
+function cvW(C, lx, lz) { const [c, s] = cvCS(C); return [C.x + lx * c + lz * s, C.z - lx * s + lz * c]; }
+function cvL(C, x, z) { const [c, s] = cvCS(C), dx = x - C.x, dz = z - C.z; return [dx * c - dz * s, dx * s + dz * c]; }
+function ponerCaravana(W) {
+  quitarCaravana(W);
+  const C = save.caravana; if (!save.autocaravana || !C || C.mundo !== W.key || P.moto === 'caravana') return;
+  const cols = [], g = makeCaravana(cols); g.position.set(C.x, C.y, C.z); g.rotation.y = C.ry; W.group.add(g);
+  // escalones hasta el suelo delante de la puerta y patas en las esquinas
+  const gris = MSM({ color: 0x546e7a, roughness: 0.6 }), suelo = (lx, lz) => { const [x, z] = cvW(C, lx, lz); return floorInfo(x, z, C.y + 0.5)[0] - C.y; };
+  let top = 0.3, x1 = -1.4;
+  for (let i = 0; i < 8 && top > suelo(x1 - 0.25, 1.35) + 0.05; i++) {
+    const x0 = x1 - 0.5, base = Math.min(suelo(x0, 0.9), suelo(x0, 1.8), suelo(x1, 1.35)) - 0.3;
+    mk(new THREE.BoxGeometry(0.5, top - base, 0.9), gris, g, (x0 + x1) / 2, (top + base) / 2, 1.35); cols.push({ x0, x1, y0: base, y1: top, z0: 0.9, z1: 1.8 });
+    x1 = x0; top -= 0.4;
+  }
+  for (const [lx, lz] of [[-1.2, -3.5], [1.2, -3.5], [-1.2, 3.4], [1.2, 3.4]]) { const s = suelo(lx, lz); if (s < 0.25) { const p = mk(new THREE.CylinderGeometry(0.06, 0.09, 0.35 - s, 8), gris, g, lx, (0.35 + s) / 2, lz); } }
+  const plats = cols.map(b => { const a = cvW(C, b.x0, b.z0), d = cvW(C, b.x1, b.z1); return { minX: Math.min(a[0], d[0]), maxX: Math.max(a[0], d[0]), minZ: Math.min(a[1], d[1]), maxZ: Math.max(a[1], d[1]), bottom: C.y + b.y0, top: C.y + b.y1 }; });
+  W.platforms.push(...plats);
+  for (const z of [1.2, -2.2]) { const L = new THREE.PointLight(0xfff1dc, 7, 7, 1.4); L.position.set(0, 2.75, z); g.add(L); } // luces de dentro
+  W.caravana = { g, plats, C, P: g.userData.P };
+  cvAplicar(true);
+}
+function quitarCaravana(W) { const cv = W.caravana; if (!cv) return; W.group.remove(cv.g); W.platforms = W.platforms.filter(p => !cv.plats.includes(p)); W.caravana = null; }
+function cvAplicar(ya) { // pone el ordenador, los fuegos, las camas y el armario como estén
+  const cv = world && world.caravana; if (!cv) return; const Pp = cv.P;
+  Pp.tapaObj = cvEstado.portatil ? -0.25 : Math.PI / 2; Pp.camaObj = cvEstado.camas ? 0 : -Math.PI / 2; Pp.armObj = cvEstado.armario ? 1.6 : 0;
+  Pp.fuegos.forEach(f => f.visible = cvEstado.fuego);
+  if (ya) { Pp.tapa.rotation.z = Pp.tapaObj; Pp.camas.forEach(c => c.rotation.z = Pp.camaObj); Pp.puertas.forEach(d => d.p.rotation.y = -d.s * Pp.armObj); }
+}
+function updateCaravana(dt, t) {
+  const cv = world && world.caravana; if (!cv) return; const Pp = cv.P, k = Math.min(1, dt * 5);
+  Pp.tapa.rotation.z = lerp(Pp.tapa.rotation.z, Pp.tapaObj, k); Pp.pantalla.visible = Pp.tapa.rotation.z < 0.6;
+  Pp.camas.forEach(c => c.rotation.z = lerp(c.rotation.z, Pp.camaObj, k));
+  Pp.puertas.forEach(d => d.p.rotation.y = lerp(d.p.rotation.y, -d.s * Pp.armObj, k));
+  Pp.fuegos.forEach((f, i) => { if (f.visible) f.scale.set(1, 0.8 + Math.abs(Math.sin(t * 17 + i * 2)) * 0.5, 1); });
+}
+const dentroCaravana = () => { const cv = world && world.caravana; if (!cv) return false; const [lx, lz] = cvL(cv.C, P.pos.x, P.pos.z); return Math.abs(lx) < 1.34 && lz > -3.74 && lz < 3.74 && P.pos.y > cv.C.y + 0.2 && P.pos.y < cv.C.y + 2.6; };
+function nearCaravana() {
+  const cv = world && world.caravana; if (!cv || !playing() || P.sentado) return null;
+  const [lx, lz] = cvL(cv.C, P.pos.x, P.pos.z);
+  if (!dentroCaravana()) { // desde fuera: la puerta del conductor
+    if (Math.hypot(lx - 1.95, lz - 2.95) < 1.4 && Math.abs(P.pos.y - cv.C.y) < 3) return { k: 'conducir', txt: 'subirte y conducir la autocaravana 🚐' };
+    return null;
+  }
+  let mejor = null, md = 9;
+  for (const c of CV_COSAS) { const d = Math.hypot(lx - c.x, lz - c.z); if (d < c.r && d < md) { md = d; mejor = c; } }
+  for (const s of CV_SITIOS) { const d = Math.hypot(lx - s.x, lz - s.z); if (d < 0.75 && d < md && !(s.k === 'copiloto' && mejor && mejor.k === 'conducir')) { md = d; mejor = { ...s, sentar: true }; } }
+  if (!mejor) return null;
+  return { ...mejor, txt: typeof mejor.txt === 'function' ? mejor.txt() : mejor.txt };
+}
+function usarCaravana(c) {
+  if (!c) return;
+  if (c.sentar) return sentarse(c);
+  if (c.k === 'conducir') return subirCaravana();
+  if (c.k === 'portatil') { cvEstado.portatil = !cvEstado.portatil; sfx(cvEstado.portatil ? 'magia' : 'jump'); }
+  if (c.k === 'cocina') { cvEstado.fuego = !cvEstado.fuego; sfx(cvEstado.fuego ? 'swing' : 'no'); if (cvEstado.fuego) showMsg('🔥 ¡Fuego encendido! Con cuidado, que quema', 1400); }
+  if (c.k === 'camas') { cvEstado.camas = !cvEstado.camas; sfx('jump'); }
+  if (c.k === 'armario') { cvEstado.armario = !cvEstado.armario; sfx('jump'); }
+  cvAplicar(false);
+}
+function sentarse(s) {
+  const cv = world.caravana, C = cv.C, [x, z] = cvW(C, s.x, s.z), [sx, sz] = cvW(C, s.sx, s.sz);
+  P.sentado = { x, z, y: C.y + CV.F + s.h - 0.84, f: s.f + C.ry, sx, sz, sy: C.y + CV.F + 0.05 };
+  P.pos.set(x, P.sentado.y, z); P.vel.set(0, 0, 0); P.facing = P.sentado.f; yaw = P.facing + Math.PI; sfx('jump');
+  showMsg(s.k === 'vater' ? '🚽 Te has sentado en el váter. Pulsa E o muévete para levantarte' : '💺 Te has sentado. Pulsa E o muévete para levantarte', 1800);
+}
+function levantarse() { const s = P.sentado; if (!s) return; P.sentado = null; P.pos.set(s.sx, s.sy, s.sz); P.vel.set(0, 0, 0); P.onGround = true; }
+function subirCaravana() {
+  const cv = world.caravana, C = cv.C, [x, z] = cvW(C, CV.asiento.x, CV.asiento.z);
+  if (P.moto) bajarVehiculo(); if (P.vuela) P.vuela = false;
+  quitarCaravana(world); P.sentado = null;
+  P.pos.set(x, C.y, z); P.vel.set(0, 0, 0); P.facing = C.ry; yaw = C.ry + Math.PI; P.moto = 'caravana';
+  sfx('buy'); showMsg('🚐 ¡A conducir la autocaravana! Pulsa E para aparcarla donde quieras', 2500);
+}
+// aparca donde estás; devuelve false si no se puede
+let cvMotivo = '';
+function aparcarCaravana(avisar = true) {
+  const W = world, ry = Math.round(P.facing / (Math.PI / 2)) * (Math.PI / 2), tmp = { x: 0, z: 0, ry };
+  const [ox, oz] = cvW(tmp, CV.asiento.x, CV.asiento.z), cx = P.pos.x - ox, cz = P.pos.z - oz, C = { mundo: W.key, x: cx, z: cz, ry };
+  if (W.mj || WORLDS_MJ_O_RARO(W.key)) { if (avisar) { sfx('no'); showMsg('🚐 Aquí no se puede aparcar la autocaravana', 1600); } cvMotivo = 'x'; return false; }
+  let gy = -1e9, gmin = 1e9;
+  for (const [lx, lz] of [[0, 0], [-1.3, -3.6], [1.3, -3.6], [-1.3, 3.6], [1.3, 3.6]]) { const [x, z] = cvW(C, lx, lz); const h = floorInfo(x, z, P.pos.y + 1.5)[0]; gy = Math.max(gy, h); gmin = Math.min(gmin, h); }
+  if (W.water !== null && gmin < W.water) { if (avisar) { sfx('no'); showMsg('🚐 No se puede aparcar en el agua', 1600); } cvMotivo = 'agua ' + gmin.toFixed(1); return false; }
+  if (W.lava != null && gmin < W.lava + 0.3) { if (avisar) { sfx('no'); showMsg('🚐 ¡En la lava no se puede aparcar!', 1600); } cvMotivo = 'x'; return false; }
+  if (gy - gmin > CV_CUESTA) { if (avisar) { sfx('no'); showMsg('🚐 Aquí hay mucha cuesta: busca un sitio más llano', 1600); } cvMotivo = 'cuesta ' + (gy - gmin).toFixed(1); return false; }
+  C.y = gy; save.caravana = C; persist(); P.moto = false;
+  const [px, pz] = cvW(C, 2.1, 2.95); P.pos.set(px, floorInfo(px, pz, gy + 2)[0], pz); P.vel.set(0, 0, 0);
+  ponerCaravana(W); sfx('jump'); if (avisar) showMsg('🚐 Autocaravana aparcada. Entra por la puerta de la derecha', 2000);
+  return true;
+}
+const WORLDS_MJ_O_RARO = (k) => k === 'videojuego';
+function caravanaAlArbol() { save.caravana = { ...CARAVANA_ARBOL, y: 0 }; persist(); if (P.moto === 'caravana') P.moto = false; }
+function darAutocaravana() {
+  const W = world, f = P.facing; let ok = false;
+  const prueba = []; for (const d of [5.5, 8, 11, 15]) for (let i = 0; i < 8; i++) prueba.push([d, i * Math.PI / 4]);
+  for (const [d, a] of prueba) {
+    const x = P.pos.x + Math.cos(f + a) * d, z = P.pos.z - Math.sin(f + a) * d;
+    const ry = Math.round(f / (Math.PI / 2)) * (Math.PI / 2), C = { mundo: W.key, x, z, ry };
+    let gy = -1e9, gmin = 1e9; for (const [lx, lz] of [[0, 0], [-1.3, -3.6], [1.3, -3.6], [-1.3, 3.6], [1.3, 3.6]]) { const [a, b] = cvW(C, lx, lz); const h = floorInfo(a, b, P.pos.y + 3)[0]; gy = Math.max(gy, h); gmin = Math.min(gmin, h); }
+    if ((W.water !== null && gmin < W.water) || (W.lava != null && gmin < W.lava + 0.3) || gy - gmin > CV_CUESTA) continue;
+    C.y = gy; save.caravana = C; ok = true; break;
+  }
+  if (!ok) caravanaAlArbol();
+  persist(); ponerCaravana(W); sfx('win'); alegria(4, '🤩');
+  showMsg(`🎁 ¡Has encontrado los ${REGALOS_TOTAL} regalos!<br>🚐 ¡Te han regalado una AUTOCARAVANA! ${ok ? 'Está aquí al lado.' : 'Está aparcada en el árbol.'}<br><span style="font-size:18px">Tiene baño, cocina, camas, armario y escritorio con ordenador. Súbete por la puerta del conductor para conducirla.</span>`, 6000);
+}
+VEHICULOS.caravana = { mult: 1.3, caravana: true, msg: '🚐 ¡A conducir!' };
+function makeCaravanaConducir() { const g = new THREE.Group(), m = makeCaravana(null); m.position.set(-CV.asiento.x, 0, -CV.asiento.z); g.add(m); return g; }
 TOOLS.trineo = { nombre: 'Trineo de piedra', icono: '🛷', art: 'un', vehiculo: true, secreto: true, tumbado: true, desc: 'De las ruinas hundidas. W lento, WW rápido, WWW rapidísimo (4 s). Shift: turbo x2 (4 s). R: bananas por detrás. Mantén Espacio para saltar más alto.' };
 SLOTS.push('trineo');
 const TR = { marcha: 0, w3T: 0, w3CD: 0, turboT: 0, turboCD: 0, banCD: 0, carga: 0 };
@@ -7630,6 +7901,7 @@ function buildWorld(key) {
   BUILDERS[key](W);
   guardarBase(W);
   if (key !== 'hub') { addExtras(W); addEstructuras(W); }
+  P.sentado = null; ponerRegalos(W); ponerCaravana(W);
   if (key === 'infierno') addVolcanSecreto(W);
   if (key === 'fusion') addMansion(W);
   if (key === 'montanas') addMuroSecreto(W);
@@ -7663,14 +7935,14 @@ function goTo(key) {
 //  ENTRADA
 // =====================================================================
 const keys = {};
-let yaw = Math.PI, pitch = 0.25, camDist = 6.5, camDistCur = 6.5, fp = false;
+let yaw = Math.PI, pitch = 0.25, camDist = 6.5, camDistCur = 6.5, fp = false, fpCaravana = false;
 let jumpPressed = false, runToggle = false, lastW = 0, wTaps = 0;
 let started = false, shopOpen = false, locked = false, noLock = false, mouseDown = false;
 const playing = () => started && !shopOpen && (locked || noLock) && !transitioning && !cine;
 window.addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   const c = (e.code === 'ShiftLeft' || e.code === 'ShiftRight') ? 'Shift' : e.code;
-  if (c === 'KeyE' && !e.repeat && started) { if (shopOpen) closeShop(); else if (nearShop()) openShop(); else if (nearForge()) openForge(); else if (nearDuckMachine()) buyDuck(); else if (nearMisiones()) openMisiones(); else if (nearMagia()) openMagia(); else if (nearRuleta()) girarRuleta(); else if (nearErrante()) openErrante(); else if (nearNomos()) openNomos(); else if (nearVeh()) openVeh(); else if (nearPets()) openPets(); else if (nearPeluqueria()) openPelos(); else if (nearPeloSuelto()) cogerPeloSuelto(nearPeloSuelto()); else if (nearPilarTotem()) ponerTotem(); else if (nearMansionCosa()) usarMansionCosa(); else if (nearGolf()) usarGolf(); else if (nearRey()) elegirRey(nearRey()); else if (nearTemploCosa()) usarTemploCosa(); else if (nearYetiBot()) usarYetiBot(); else if (nearEnergiaHielo()) cogerEnergiaHielo(); else if (nearPilarPlanta()) ponerPlanta(); else if (nearTiendaMin()) venderMinerales(); else if (nearNPC()) hablarNPC(); else if (nearAltar()) revivirJefe(); else if (nearCasa()) usarCasa(); else if (playing()) { const tr = nearestTrap(), pp = nearestProp(); if (tr) pickTrap(tr); else if (pp) (pp.kind === 'tool' ? pickTool(pp) : pickProp(pp)); } return; }
+  if (c === 'KeyE' && !e.repeat && started) { if (shopOpen) closeShop(); else if (P.sentado) levantarse(); else if (P.moto === 'caravana') aparcarCaravana(); else if (nearCaravana()) usarCaravana(nearCaravana()); else if (nearShop()) openShop(); else if (nearForge()) openForge(); else if (nearDuckMachine()) buyDuck(); else if (nearMisiones()) openMisiones(); else if (nearMagia()) openMagia(); else if (nearRuleta()) girarRuleta(); else if (nearErrante()) openErrante(); else if (nearNomos()) openNomos(); else if (nearVeh()) openVeh(); else if (nearPets()) openPets(); else if (nearPeluqueria()) openPelos(); else if (nearPeloSuelto()) cogerPeloSuelto(nearPeloSuelto()); else if (nearPilarTotem()) ponerTotem(); else if (nearMansionCosa()) usarMansionCosa(); else if (nearGolf()) usarGolf(); else if (nearRey()) elegirRey(nearRey()); else if (nearTemploCosa()) usarTemploCosa(); else if (nearYetiBot()) usarYetiBot(); else if (nearEnergiaHielo()) cogerEnergiaHielo(); else if (nearPilarPlanta()) ponerPlanta(); else if (nearTiendaMin()) venderMinerales(); else if (nearNPC()) hablarNPC(); else if (nearAltar()) revivirJefe(); else if (nearCasa()) usarCasa(); else if (playing()) { const tr = nearestTrap(), pp = nearestProp(); if (tr) pickTrap(tr); else if (pp) (pp.kind === 'tool' ? pickTool(pp) : pickProp(pp)); } return; }
   if (/^Digit[0-9]$/.test(c) && !e.repeat && cambiando && !$('inv').classList.contains('hidden')) { // poner el objeto elegido en ese número
     const n = +c[5], pos = n === 0 ? 9 : n - 1, bar = barraNum();
     if (bar[pos] && bar[pos] !== cambiando) { cambiarSitio(cambiando, bar[pos]); sfx('buy'); } else if (!bar[pos]) { const b2 = bar.filter(k => k !== cambiando); b2.push(cambiando); save.barra = b2; persist(); sfx('buy'); }
@@ -7878,7 +8150,7 @@ function updateHUD() {
   renderHotbar();
   { const mj = save.mejoras; $('gear').textContent = `🗡️ ${SWORDS[mj.espada].nombre} · 💪${mj.fuerza} ❤️${mj.vida} 🛡️${mj.defensa}`; }
   { const n = Object.values(save.mochila).reduce((a, b) => a + b, 0); $('bag').innerHTML = n ? `🎒 Mochila: <b>${n}</b> ` + Object.entries(save.mochila).filter(([, c]) => c > 0).map(([k, c]) => `${PROPS[k].icono}${c}`).join(' ') : ''; }
-  $('tes').innerHTML = MJ[k] ? MJ[k].objetivo : k === 'hub' ? `Tienda detrás del tronco<br>⚒️ Mejoras a la derecha<br>🎮 Minijuegos: cruza el puente<br>🎡 Ruleta: al lado de ese puente<br>✨ Magia: el otro puente, detrás a la derecha${misPorCobrar() ? '<br>📜 ¡Misiones por cobrar!' : ''}${save.portalFinal ? '<br>🌀 Portal de la Fusión: puente de detrás de la tienda' + (save.portalNubes ? '<br>☁️ Portal de las Nubes: en la nube de encima' : '<br>☁️ ¿Qué habrá en la nube de encima del portal?') : (() => { const p = progresoFinal(); return `<br>🌀 Portal final: objetos ${p.obj}/${p.totObj} · jefes ${p.jefes}/5`; })()}` : k === 'fusion' ? '🌀 Explora las 5 zonas: bosque, montañas, desierto, mar y lava' : k === 'laboratorio' ? '🤫 ¡Has encontrado el laboratorio secreto!' : k === 'nomos' ? '🤫 La ciudad secreta de los nomos de lava. ¡Son pacíficos!' : k === 'ruinas' ? '🤫 Ruinas antiguas escondidas<br>📜 Acertijo: a la derecha<br>🌀 Laberinto: a la izquierda' : k === 'hundidas' ? '🤫 Ruinas hundidas debajo del lago del Desierto<br>🤿 El templo está en el fondo' : k === 'videojuego' ? `🎮 Nivel <b>${save.vjNivel || 1}</b><br>🏁 Llega a la bandera<br>👟 Salta encima de los enemigos${(save.vjNivel || 1) >= 5 ? '<br>🔫 ¡Cuidado con los que disparan!' : ''}` : k === 'barrio' ? '🏘️ Barrio de las casas<br>🌀 Portales a tus casas en la plaza<br>🏰 La supermansión está al fondo' : k === 'bunker' ? '🤫 Búnker secreto del ajedrez<br>♚ Los reyes están en el centro' : k === 'cueva' ? '🤫 Ciudad minera debajo del Bosque<br>⛏️ Pica las vetas de las paredes<br>💎 Vende minerales en los puestos<br>🛕 El templo está en el centro' : `${INFO[k].ti} ${INFO[k].tesoro}: <b>${save.tesoros[k].filter(Boolean).length}/5</b>`;
+  $('tes').innerHTML = MJ[k] ? MJ[k].objetivo : k === 'hub' ? `Tienda detrás del tronco<br>⚒️ Mejoras a la derecha<br>🎮 Minijuegos: cruza el puente<br>🎡 Ruleta: al lado de ese puente<br>✨ Magia: el otro puente, detrás a la derecha${misPorCobrar() ? '<br>📜 ¡Misiones por cobrar!' : ''}${save.portalFinal ? '<br>🌀 Portal de la Fusión: puente de detrás de la tienda' + (save.portalNubes ? '<br>☁️ Portal de las Nubes: en la nube de encima' : '<br>☁️ ¿Qué habrá en la nube de encima del portal?') : (() => { const p = progresoFinal(); return `<br>🌀 Portal final: objetos ${p.obj}/${p.totObj} · jefes ${p.jefes}/5`; })()}` : k === 'fusion' ? '🌀 Explora las 5 zonas: bosque, montañas, desierto, mar y lava' : k === 'laboratorio' ? '🤫 ¡Has encontrado el laboratorio secreto!' : k === 'nomos' ? '🤫 La ciudad secreta de los nomos de lava. ¡Son pacíficos!' : k === 'ruinas' ? '🤫 Ruinas antiguas escondidas<br>📜 Acertijo: a la derecha<br>🌀 Laberinto: a la izquierda' : k === 'hundidas' ? '🤫 Ruinas hundidas debajo del lago del Desierto<br>🤿 El templo está en el fondo' : k === 'videojuego' ? `🎮 Nivel <b>${save.vjNivel || 1}</b><br>🏁 Llega a la bandera<br>👟 Salta encima de los enemigos${(save.vjNivel || 1) >= 5 ? '<br>🔫 ¡Cuidado con los que disparan!' : ''}` : k === 'barrio' ? '🏘️ Barrio de las casas<br>🌀 Portales a tus casas en la plaza<br>🏰 La supermansión está al fondo' : k === 'bunker' ? '🤫 Búnker secreto del ajedrez<br>♚ Los reyes están en el centro' : k === 'cueva' ? '🤫 Ciudad minera debajo del Bosque<br>⛏️ Pica las vetas de las paredes<br>💎 Vende minerales en los puestos<br>🛕 El templo está en el centro' : `${INFO[k].ti} ${INFO[k].tesoro}: <b>${save.tesoros[k].filter(Boolean).length}/5</b>${WORLDS.includes(k) && !save.autocaravana ? `<br>🎁 Regalos: <b>${regalosDe(k).length}/${REGALOS_MUNDO}</b> · total ${regalosCogidos()}/${REGALOS_TOTAL}` : ''}`;
   $('tr').innerHTML = WORLDS.map((w, i) => `<div>${unlocked(i) ? INFO[w].icono : '🔒'} ${INFO[w].nombre} <b>${save.tesoros[w].filter(Boolean).length}/5</b>${save.done[w] ? ' ✅' : ''}${save.jefes[w] ? ' 👑' : ''}</div>`).join('');
 }
 function compassTarget() {
@@ -7915,6 +8187,9 @@ function updateDynamicHUD() {
   else if (nearTiendaMin() && !shopOpen) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para vender todos tus minerales ⛏️💎'; }
   else if (nearPilarTotem() && !shopOpen && !cine) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para poner el tótem de arcilla 🗿 encima del pilar del desierto'; }
   else if (nearVeh() && !shopOpen) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para abrir la tienda de vehículos 🚗'; }
+  else if (P.moto === 'caravana' && !shopOpen && playing()) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para aparcar la autocaravana 🚐'; }
+  else if (P.sentado && !shopOpen) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> o muévete para levantarte'; }
+  else if (nearCaravana() && !shopOpen) { pr.style.display = 'block'; pr.innerHTML = `Pulsa <kbd>E</kbd> para ${nearCaravana().txt}`; }
   else if (nearPeluqueria() && !shopOpen) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para entrar en la peluquería 💇'; }
   else if (nearPeloSuelto() && !shopOpen) { pr.style.display = 'block'; pr.innerHTML = `Pulsa <kbd>E</kbd> para coger el peinado secreto ${PEINADOS[nearPeloSuelto().k].icono}`; }
   else if (nearPets() && !shopOpen) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para abrir la tienda de mascotas 🐾'; }
@@ -7982,6 +8257,10 @@ function updatePlayer(dt) {
     const p = m.plat; p.minX += m.d.x; p.maxX += m.d.x; p.minZ += m.d.z; p.maxZ += m.d.z; p.top += m.d.y; p.bottom += m.d.y;
   }
   if (P.onGround && P.plat && P.plat.d) P.pos.add(P.plat.d);
+  if (P.sentado) { // sentado en la autocaravana: te levantas al moverte
+    if (keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || keys.Space || !world.caravana) levantarse();
+    else { const s = P.sentado; P.pos.set(s.x, s.y, s.z); P.vel.set(0, 0, 0); P.onGround = true; P.facing = s.f; return; }
+  }
 
   const ix = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), iz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
   if (keys.ArrowLeft) yaw += 2.2 * dt; if (keys.ArrowRight) yaw -= 2.2 * dt;
@@ -8313,7 +8592,7 @@ function updateCamera(dt) {
     camera.lookAt(P.pos.x - Math.sin(yaw) * cp, camera.position.y - Math.sin(pitch), P.pos.z - Math.cos(yaw) * cp);
   } else {
     hero.root.visible = true;
-    const cp = Math.cos(pitch), d = camDistCur;
+    const cp = Math.cos(pitch), d = camDistCur + (P.moto === 'caravana' ? 7 : 0);
     const cx = P.pos.x + Math.sin(yaw) * cp * d, cz = P.pos.z + Math.cos(yaw) * cp * d;
     let cy = ty + Math.sin(pitch) * d; const gh = world.heightAt(cx, cz) + 0.4; if (cy < gh) cy = gh;
     if (world.camClamp) { const v = V3(cx, cy, cz); world.camClamp(v, ty); camera.position.copy(v); } else camera.position.set(cx, cy, cz);
@@ -8339,8 +8618,9 @@ function loop() {
     updateItems(dt, time);
     for (const f of world.updaters) f(dt, time);
     hero.root.position.copy(P.pos); hero.root.rotation.y = P.facing;
-    animChar(hero, { speed: Math.hypot(P.vel.x, P.vel.z), onGround: P.onGround, crouch: P.crouch, swim: P.swim, moving: Math.hypot(P.vel.x, P.vel.z) > 0.5, glide: P.glide, t: time, swing: P.swing }, dt);
-    updateEmociones(dt);
+    animChar(hero, { speed: Math.hypot(P.vel.x, P.vel.z), onGround: P.onGround, crouch: P.crouch, swim: P.swim, moving: Math.hypot(P.vel.x, P.vel.z) > 0.5, glide: P.glide, t: time, swing: P.swing, sit: !!P.sentado || P.moto === 'caravana', conduce: P.moto === 'caravana' }, dt);
+    updateEmociones(dt); updateCaravana(dt, time);
+    { const d = dentroCaravana(); if (d && !fp) { fp = true; fpCaravana = true; } else if (!d && fpCaravana) { fp = false; fpCaravana = false; } }
     hero.helmet.visible = !!save.owned.casco && P.swim; hero.fins.forEach(f => f.visible = !!save.owned.aletas && P.swim);
     updateCamera(dt);
     updateClima(dt);
@@ -8492,6 +8772,40 @@ if (dbg && params.get('cara')) { // &cara=frio|calor|sol|aire|feliz|dolor|enfado
   const c = params.get('cara'); started = true; fp = false; yaw = P.facing + 0 ; camDist = 2.6; pitch = 0.05;
   const f = () => { if (c === 'feliz') P.felizT = 5; if (c === 'dolor') P.lastHurt = gameT; if (c === 'enfado') P.swing = 0.5; if (c === 'triste') P.hp = 10; if (c === 'aire') { P.o2 = 0.6; P.pos.set(50, world.water - 2.6, 0); P.vel.set(0, 0, 0); } };
   const orig = updateEmociones; setInterval(f, 30); f();
+}
+if (dbg && params.get('regalostest')) { // regalos y autocaravana
+  const r = [], W = world; noLock = true; started = true;
+  const run = (s) => { for (let i = 0; i < Math.round(60 * s); i++) { gameT += 1 / 60; updatePlayer(1 / 60); for (const u of [...W.updaters]) u(1 / 60, gameT); updateCaravana(1 / 60, gameT); } };
+  save.regalos = {}; save.autocaravana = false; save.caravana = null; buildWorld(W.key); let W2 = world;
+  if (W.key === 'hub') { save.autocaravana = true; caravanaAlArbol(); buildWorld('hub'); W2 = world; r.push('hub: aparcada=' + !!W2.caravana); } else {
+  r.push('regalos=' + W2.regalos.length + ' alturas=' + W2.regalos.map(g => (g.p.y - W2.heightAt(g.p.x, g.p.z)).toFixed(1)).filter(v => Math.abs(v) > 3).length + 'raras');
+  const c0 = save.coins; for (const g of [...W2.regalos].slice(0, 3)) { P.pos.set(g.p.x, g.p.y, g.p.z); P.vel.set(0, 0, 0); for (const u of [...W2.updaters]) u(1 / 60, gameT); }
+  r.push('cogidos=' + regalosCogidos() + ' monedas+' + (save.coins - c0));
+  // todos menos uno: el último da la autocaravana
+  for (const k of WORLDS) save.regalos[k] = k === W2.key ? save.regalos[k] : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  for (const g of W2.regalos.filter(g => g.g.parent)) { P.pos.set(g.p.x, g.p.y, g.p.z); P.facing = 0; for (const u of [...W2.updaters]) u(1 / 60, gameT); }
+  r.push('total=' + regalosCogidos() + ' caravana=' + save.autocaravana + ' aparcada=' + !!W2.caravana + ' en=' + (save.caravana && save.caravana.mundo)); }
+  const cv = W2.caravana; if (!cv) { document.title = r.join(' | '); } else {
+    const C = cv.C, aL = (lx, lz, dy = 0.3) => { const [x, z] = cvW(C, lx, lz); P.pos.set(x, C.y + dy, z); P.vel.set(0, 0, 0); };
+    // entrar andando por la puerta
+    aL(-2.6, 1.35, 0.1); const [dx, dz] = [Math.cos(C.ry), -Math.sin(C.ry)]; yaw = Math.atan2(-dx, -dz); keys.KeyW = true; run(2.2); keys.KeyW = false; run(0.3);
+    r.push('entra=' + dentroCaravana() + ' fp=' + (dentroCaravana()));
+    aL(0.55, -0.25, CV.F + 0.05); r.push('cerca=' + (nearCaravana() || {}).k); usarCaravana(nearCaravana()); run(1); r.push('portatil=' + cvEstado.portatil + ' pantalla=' + cv.P.pantalla.visible);
+    aL(-0.5, -0.3, CV.F + 0.05); r.push('cerca=' + (nearCaravana() || {}).k); usarCaravana(nearCaravana()); r.push('fuego=' + cv.P.fuegos[0].visible);
+    aL(0.25, -2.7, CV.F + 0.05); r.push('cerca=' + (nearCaravana() || {}).k); usarCaravana(nearCaravana()); run(1); r.push('camas=' + cv.P.camas[0].rotation.z.toFixed(2));
+    aL(0.3, -1.2, CV.F + 0.05); r.push('cerca=' + (nearCaravana() || {}).k); usarCaravana(nearCaravana()); run(1); r.push('armario=' + cv.P.puertas[0].p.rotation.y.toFixed(2));
+    aL(-0.8, -3.0, CV.F + 0.05); const nv = nearCaravana(); r.push('cerca=' + (nv || {}).k); usarCaravana(nv); run(0.5); r.push('sentadoVater=' + !!P.sentado + ' y=' + (P.pos.y - C.y).toFixed(2));
+    keys.KeyW = true; run(0.1); keys.KeyW = false; r.push('levantado=' + !P.sentado);
+    aL(0.9, 1.4, CV.F + 0.05); const nb = nearCaravana(); r.push('cerca=' + (nb || {}).k); usarCaravana(nb); r.push('sentadoBanco=' + !!P.sentado); levantarse();
+    // conducir y aparcar en otro sitio
+    aL(0.6, 2.95, CV.F + 0.05); r.push('cerca=' + (nearCaravana() || {}).k); usarCaravana(nearCaravana()); r.push('conduce=' + P.moto + ' aparcadaAun=' + !!W2.caravana);
+    const p0 = P.pos.clone(); yaw = P.facing + Math.PI; keys.KeyW = true; run(2); keys.KeyW = false; run(0.3); r.push('avanza=' + P.pos.distanceTo(p0).toFixed(1));
+    const ok = aparcarCaravana(); r.push('aparcada=' + ok + (ok ? '' : ' (' + cvMotivo + ')') + ' moto=' + P.moto + ' nueva=' + !!W2.caravana + ' movida=' + Math.hypot(save.caravana.x - C.x, save.caravana.z - C.z).toFixed(1));
+    if (params.get('foto')) { const C2 = save.caravana, v = params.get('foto'); if (v === 'dentro') { const [x, z] = cvW(C2, 0, 2.0); P.pos.set(x, C2.y + CV.F + 0.05, z); yaw = C2.ry; pitch = -0.15; cvEstado.camas = true; cvEstado.portatil = true; cvEstado.fuego = true; cvAplicar(true); fp = true; }
+      else if (v === 'bano') { const [x, z] = cvW(C2, 0.0, -0.4); P.pos.set(x, C2.y + CV.F + 0.05, z); yaw = C2.ry; pitch = -0.12; cvEstado.camas = true; cvAplicar(true); fp = true; }
+      else { const [x, z] = cvW(C2, -6, 1); P.pos.set(x, C2.y + 0.1, z); P.facing = C2.ry + Math.PI / 2; yaw = P.facing + Math.PI - 0.3; pitch = 0.15; } }
+    document.title = r.join(' | ');
+  }
 }
 if (dbg && params.get('peinadostest')) { // peluquería y peinados
   const r = [], W = world; noLock = true; started = true;
