@@ -166,6 +166,12 @@ window.addEventListener('error', function (e) {
   <div id="petsBody"></div>
   <button id="petsClose" class="big">Cerrar</button>
 </div></div>
+<div id="pelos" class="overlay hidden"><div class="panel">
+  <h2>💇 Peluquería</h2>
+  <p class="story">«¡Hola! ¿Qué peinado quieres hoy? Cada peinado nuevo cuesta 18 monedas y luego te lo puedes cambiar gratis.» Tienes <b id="pelosCoins">0</b> 🪙</p>
+  <div id="pelosBody"></div>
+  <button id="pelosClose" class="big">Cerrar</button>
+</div></div>
 <div id="nomos" class="overlay hidden"><div class="panel">
   <h2>🔥 Tienda de los nomos de lava</h2>
   <p class="story">«¡Hola, viajero de la superficie! Somos pacíficos… pero forjamos cosas muy poderosas.» Tienes <b id="nomosCoins">0</b> 🪙</p>
@@ -815,7 +821,8 @@ function makeCharacter(c) {
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.14, 10), skin); neck.position.y = 1.6; upper.add(neck);
   const head = new THREE.Group(); head.position.y = 1.78; upper.add(head);
   const skull = new THREE.Mesh(new THREE.SphereGeometry(0.2, 28, 20), skin); skull.scale.set(1, 1.08, 1); head.add(skull);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.218, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), hairM); hair.position.set(0, 0.03, -0.015); hair.rotation.x = -0.35; head.add(hair);
+  const peloG = new THREE.Group(); head.add(peloG);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.218, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), hairM); hair.position.set(0, 0.03, -0.015); hair.rotation.x = -0.35; peloG.add(hair);
   const eyesW = [], pupils = [], det = !!c.detalle, iris = M(c.ojos || 0x5d3a1a, 0.35), sinSombra = [];
   const pz = (m) => { sinSombra.push(m); return m; };
   for (const s of [-1, 1]) {
@@ -841,17 +848,17 @@ function makeCharacter(c) {
     // mechones de pelo: flequillo, remolino arriba y patillas
     for (let i = -3; i <= 3; i++) {
       const a = i * 0.24, m = pz(new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), hairM));
-      m.position.set(Math.sin(a) * 0.175, 0.135 - Math.abs(i) * 0.012, Math.cos(a) * 0.155); m.rotation.set(-0.5, a, (i % 2 ? 0.3 : -0.3)); m.scale.set(0.75, 0.45, 0.7); head.add(m);
+      m.position.set(Math.sin(a) * 0.175, 0.135 - Math.abs(i) * 0.012, Math.cos(a) * 0.155); m.rotation.set(-0.5, a, (i % 2 ? 0.3 : -0.3)); m.scale.set(0.75, 0.45, 0.7); peloG.add(m);
     }
     for (let i = 0; i < 6; i++) {
       const m = pz(new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.11, 7), hairM)); const a = i * 1.05;
-      m.position.set(Math.sin(a) * 0.05, 0.215, -0.04 + Math.cos(a) * 0.05); m.rotation.set(-0.9 + Math.cos(a) * 0.4, 0, Math.sin(a) * 0.6); head.add(m);
+      m.position.set(Math.sin(a) * 0.05, 0.215, -0.04 + Math.cos(a) * 0.05); m.rotation.set(-0.9 + Math.cos(a) * 0.4, 0, Math.sin(a) * 0.6); peloG.add(m);
     }
     for (let i = 0; i < 9; i++) { // pelo de detrás, en capas
       const a = Math.PI + (i - 4) * 0.33, m = pz(new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), hairM));
-      m.position.set(Math.sin(a) * 0.18, 0.02 - Math.abs(i - 4) * 0.012, Math.cos(a) * 0.17); m.rotation.set(0.3, a, 0); m.scale.set(0.8, 1.1, 0.45); head.add(m);
+      m.position.set(Math.sin(a) * 0.18, 0.02 - Math.abs(i - 4) * 0.012, Math.cos(a) * 0.17); m.rotation.set(0.3, a, 0); m.scale.set(0.8, 1.1, 0.45); peloG.add(m);
     }
-    for (const s of [-1, 1]) { const p = pz(new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.07, 0.04), hairM)); p.position.set(s * 0.19, 0.02, 0.06); head.add(p); }
+    for (const s of [-1, 1]) { const p = pz(new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.07, 0.04), hairM)); p.position.set(s * 0.19, 0.02, 0.06); peloG.add(p); }
   }
   const arms = [], legs = [], fins = [], knees = [];
   for (const s of [-1, 1]) {
@@ -888,7 +895,7 @@ function makeCharacter(c) {
   crown.visible = false;
   const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.33, 24, 18), new THREE.MeshPhysicalMaterial({ color: 0xddeeff, transparent: true, opacity: 0.3, roughness: 0.05, envMap: studioEnv })); head.add(helmet); helmet.visible = false;
   root.traverse(o => { if (o.isMesh) { o.castShadow = !sinSombra.includes(o); } });
-  return { root, pivot, body, upper, head, arms, legs, knees, fins, cape, crown, helmet, shirt, pants, shoe, skin, eyesW, pupils, mouth, phase: 0 };
+  return { root, pivot, body, upper, head, peloG, hairM, arms, legs, knees, fins, cape, crown, helmet, shirt, pants, shoe, skin, eyesW, pupils, mouth, phase: 0 };
 }
 function animChar(ch, st, dt) {
   const k = Math.min(1, dt * 12);
@@ -1073,6 +1080,7 @@ function buildHub(W) {
   buildRuleta(W, 22, -9);
   buildTiendaVehiculos(W, -19, -17);
   buildTiendaMascotas(W, 21, 7);
+  buildPeluqueria(W, -21, 11);
   // isla de los minijuegos, con su puente
   buildIslaMinijuegos(W);
   // isla de la magia, con su puente
@@ -3687,6 +3695,171 @@ function updateEmociones(dt) {
   } else el.style.opacity = 0;
 }
 
+
+// =====================================================================
+//  PELUQUERÍA Y PEINADOS
+// =====================================================================
+const PRECIO_PEINADO = 18, PELO_BASE = 0x5a3825;
+const PEINADOS = {
+  normal:    { nombre: 'Normal',          icono: '🙂', ds: 'Tu pelo de siempre' },
+  cresta:    { nombre: 'Cresta',          icono: '🦔', ds: 'Rapado por los lados y una cresta en medio', sinPelo: true },
+  punta:     { nombre: 'Pelo de punta',   icono: '⚡', ds: 'Pinchos por toda la cabeza' },
+  pelirrojo: { nombre: 'Pelirrojo',       icono: '🧑‍🦰', ds: 'Pelo rojo como el fuego', color: 0xc1440e },
+  largo:     { nombre: 'Pelo largo',      icono: '💁', ds: 'Melena hasta los hombros' },
+  rubio:     { nombre: 'Rubio',           icono: '👱', ds: 'Pelo amarillo como el sol', color: 0xe8c25a },
+  coletas:   { nombre: 'Coletas',         icono: '🎀', ds: 'Dos coletas con lazos' },
+  trenzas:   { nombre: 'Trenzas',         icono: '👧', ds: 'Dos trenzas largas' },
+  caballo:   { nombre: 'Crin de caballo', icono: '🐴', ds: 'Crin y orejas de caballo', secreto: 'Está escondida en el búnker del ajedrez' },
+  casco:     { nombre: 'Casco de minero', icono: '⛑️', ds: 'Casco amarillo con linterna', secreto: 'Está tirado en alguna mina', sinPelo: true },
+};
+const tienePeinado = (k) => k === 'normal' || !!(save.peinados || {})[k];
+// hace un peinado (grupo con el centro de la cabeza en 0,0,0)
+function hacerPeinado(k, hm) {
+  const g = new THREE.Group(), m = (geo, mat, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = false; g.add(o); return o; };
+  const UP = V3(0, 1, 0);
+  const pincho = (dir, r, h, mat, base = 0.2) => { const c = m(new THREE.ConeGeometry(r, h, 7), mat); c.quaternion.setFromUnitVectors(UP, dir.clone().normalize()); c.position.copy(dir.clone().normalize().multiplyScalar(base + h * 0.4)).add(V3(0, 0.02, 0)); return c; };
+  const casquete = (mat, r = 0.218) => { const c = m(new THREE.SphereGeometry(r, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), mat, 0, 0.03, -0.015); c.rotation.x = -0.35; return c; };
+  if (k === 'cresta') {
+    casquete(MSM({ color: 0x3e2c22, roughness: 1 }), 0.205);
+    for (let i = 0; i < 9; i++) { const th = 0.8 - i * 0.26; const c = pincho(V3(0, Math.cos(th), Math.sin(th)), 0.05, 0.2 - Math.abs(i - 3) * 0.012, hm); c.scale.x = 0.45; }
+  } else if (k === 'punta') {
+    for (let i = 0; i < 26; i++) {
+      const y = 1 - (i + 0.5) / 26 * 1.15, rr_ = Math.sqrt(Math.max(0, 1 - y * y)), a = i * 2.39996, d = V3(Math.cos(a) * rr_, y, Math.sin(a) * rr_);
+      if (d.y < -0.1 || (d.z > 0.55 && d.y < 0.55)) continue; // la cara queda libre
+      pincho(d, 0.042, 0.14, hm);
+    }
+  } else if (k === 'largo') {
+    const mel = m(new THREE.CylinderGeometry(0.215, 0.25, 0.46, 24, 1, true, Math.PI * 0.55, Math.PI * 0.9), Object.assign(hm, {}), 0, -0.13, -0.01); mel.material = hm; hm.side = THREE.DoubleSide;
+    for (const s of [-1, 1]) { const l = m(new THREE.BoxGeometry(0.045, 0.34, 0.11), hm, s * 0.205, -0.1, 0.06); l.rotation.z = s * 0.06; }
+  } else if (k === 'coletas') {
+    const lazo = MSM({ color: 0xff4fa3, roughness: 0.5 });
+    for (const s of [-1, 1]) {
+      m(new THREE.SphereGeometry(0.035, 10, 8), lazo, s * 0.2, 0.08, -0.08);
+      const c = new THREE.Group(); c.position.set(s * 0.21, 0.08, -0.08); c.rotation.z = s * 0.9; g.add(c);
+      const co = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.2, 4, 10), hm); co.position.y = -0.15; co.castShadow = false; c.add(co);
+      const pu = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), hm); pu.position.y = -0.28; pu.scale.set(0.8, 1, 0.8); c.add(pu);
+    }
+  } else if (k === 'trenzas') {
+    const lazo = MSM({ color: 0x42a5f5, roughness: 0.5 });
+    for (const s of [-1, 1]) {
+      // salen de detrás de las orejas y caen por delante de los hombros, sobre el pecho
+      for (let i = 0; i < 14; i++) { const b = m(new THREE.SphereGeometry(0.046 - i * 0.0012, 10, 8), hm, s * (0.19 + (i % 2 ? 0.01 : -0.01) - i * 0.0035), -0.06 - i * 0.032, -0.03 + 0.25 * Math.sin(Math.min(1, i / 6) * Math.PI / 2)); b.scale.set(1, 0.8, 1); b.rotation.z = (i % 2 ? 0.5 : -0.5); }
+      m(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 10), lazo, s * 0.145, -0.51, 0.27);
+      m(new THREE.ConeGeometry(0.035, 0.08, 8), hm, s * 0.145, -0.57, 0.28).rotation.x = Math.PI;
+    }
+  } else if (k === 'caballo') {
+    const crin = MSM({ color: 0x24160d, roughness: 0.9 }), rosa = MSM({ color: 0xf3a5a5, roughness: 0.7 });
+    for (let i = 0; i < 12; i++) { const th = 0.9 - i * 0.3; const c = pincho(V3(0, Math.cos(th), Math.sin(th)), 0.06, 0.16 + i * 0.012, crin, 0.19); c.scale.x = 0.5; }
+    for (let i = 0; i < 5; i++) { const p = m(new THREE.BoxGeometry(0.07, 0.1, 0.06), crin, 0, -0.2 - i * 0.07, -0.2 - i * 0.012); p.rotation.x = -0.25; } // crin por la nuca
+    for (const s of [-1, 1]) { const o = m(new THREE.ConeGeometry(0.05, 0.15, 8), crin, s * 0.12, 0.22, -0.02); o.rotation.z = -s * 0.35; const oi = m(new THREE.ConeGeometry(0.03, 0.1, 8), rosa, s * 0.118, 0.215, 0.008); oi.rotation.z = -s * 0.35; }
+  } else if (k === 'casco') {
+    const ama = MSM({ color: 0xffc107, roughness: 0.4, metalness: 0.1 });
+    const c = m(new THREE.SphereGeometry(0.238, 26, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), ama, 0, 0.03, 0); c.scale.y = 0.95;
+    m(new THREE.CylinderGeometry(0.275, 0.275, 0.022, 28), ama, 0, 0.035, 0.01);
+    m(new THREE.BoxGeometry(0.05, 0.04, 0.47), ama, 0, 0.255, 0); // raya de arriba
+    const lin = m(new THREE.CylinderGeometry(0.05, 0.055, 0.07, 14), MSM({ color: 0x424242, metalness: 0.6, roughness: 0.4 }), 0, 0.14, 0.215); lin.rotation.x = Math.PI / 2;
+    const vid = m(new THREE.CircleGeometry(0.042, 16), new THREE.MeshBasicMaterial({ color: 0xfff8d0 }), 0, 0.14, 0.252);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.dot, color: 0xffeeaa, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); halo.scale.setScalar(0.3); halo.position.set(0, 0.14, 0.26); g.add(halo);
+  }
+  return g;
+}
+const peinadoMesh = {};
+function aplicarPeinado() {
+  const k = PEINADOS[save.peinado] && tienePeinado(save.peinado) ? save.peinado : 'normal', d = PEINADOS[k];
+  for (const j in peinadoMesh) peinadoMesh[j].visible = false;
+  if (k !== 'normal' && !PEINADOS[k].color && !peinadoMesh[k]) { peinadoMesh[k] = hacerPeinado(k, hero.hairM); hero.head.add(peinadoMesh[k]); }
+  if (peinadoMesh[k]) peinadoMesh[k].visible = true;
+  hero.peloG.visible = !d.sinPelo;
+  const col = d.color || PELO_BASE; hero.hairM.color.setHex(col); cara.cejas[0].material.color.setHex(col);
+}
+aplicarPeinado();
+// la peluquería del árbol: caseta abierta hacia el centro (+x)
+function buildPeluqueria(W, x, z) {
+  const blanco = MSM({ color: 0xfafafa, roughness: 0.7 }), rosa = MSM({ color: 0xf48fb1, roughness: 0.6 }), suelo = MSM({ map: texPixel((g) => { for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#222' : '#eee'; g.fillRect(i * 4, j * 4, 4, 4); } }), roughness: 0.6 });
+  suelo.map.repeat.set(3, 4.5); suelo.map.wrapS = suelo.map.wrapT = THREE.RepeatWrapping;
+  addBox(W, x, 0.1, z, 6, 0.2, 9, suelo);
+  addBox(W, x - 2.9, 2, z, 0.3, 3.8, 9, blanco); addBox(W, x, 2, z - 4.4, 6, 3.8, 0.3, blanco); addBox(W, x, 2, z + 4.4, 6, 3.8, 0.3, blanco);
+  addBox(W, x, 4.05, z, 6.4, 0.3, 9.4, rosa);
+  for (let i = 0; i < 6; i++) mk(new THREE.BoxGeometry(0.3, 0.25, 1.55), i % 2 ? rosa : blanco, W.group, x + 3.1, 3.75, z - 3.75 + i * 1.5);
+  signBoard(W, 'PELUQUERIA', x + 3.0, 4.9, z, Math.PI / 2);
+  // poste de barbero que gira (rayas rojas, blancas y azules)
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128; const c2 = cv.getContext('2d');
+  c2.fillStyle = '#fff'; c2.fillRect(0, 0, 64, 128); const cols = ['#e53935', '#fff', '#1e88e5', '#fff'];
+  for (let i = -4; i < 12; i++) { c2.fillStyle = cols[((i % 4) + 4) % 4]; c2.beginPath(); c2.moveTo(0, i * 16); c2.lineTo(64, i * 16 + 32); c2.lineTo(64, i * 16 + 48); c2.lineTo(0, i * 16 + 16); c2.fill(); }
+  const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+  for (const s of [-1, 1]) {
+    const px = x + 3.15, pz = z + s * 4.1;
+    mk(new THREE.CylinderGeometry(0.16, 0.16, 1.6, 20), MSM({ map: tx, roughness: 0.3 }), W.group, px, 2.2, pz);
+    mk(new THREE.SphereGeometry(0.2, 16, 10), MSM({ color: 0xcfd8dc, metalness: 0.8, roughness: 0.3 }), W.group, px, 3.1, pz);
+    mk(new THREE.SphereGeometry(0.2, 16, 10), MSM({ color: 0xcfd8dc, metalness: 0.8, roughness: 0.3 }), W.group, px, 1.3, pz);
+  }
+  W.updaters.push((dt) => { tx.offset.y -= dt * 0.4; });
+  // espejos, sillones y estantes con botes
+  const espejo = MSM({ color: 0xdff3ff, metalness: 0.4, roughness: 0.08, envMap: studioEnv, emissive: 0x6a8fa8, emissiveIntensity: 0.6 }), marco = MSM({ color: 0xd4a017, metalness: 0.7, roughness: 0.3 });
+  for (const s of [-1, 1]) {
+    const ez = z + s * 1.9;
+    mk(new THREE.BoxGeometry(0.08, 1.4, 1.3), marco, W.group, x - 2.72, 2.3, ez); mk(new THREE.BoxGeometry(0.06, 1.25, 1.15), espejo, W.group, x - 2.67, 2.3, ez);
+    const sillon = new THREE.Group(); sillon.position.set(x - 1.6, 0.2, ez); W.group.add(sillon); const rojo = MSM({ color: 0xc62828, roughness: 0.5 }), metal = MSM({ color: 0x9e9e9e, metalness: 0.8, roughness: 0.3 });
+    mk(new THREE.CylinderGeometry(0.3, 0.4, 0.12, 16), metal, sillon, 0, 0.06, 0); mk(new THREE.CylinderGeometry(0.07, 0.07, 0.45, 10), metal, sillon, 0, 0.3, 0);
+    mk(new THREE.BoxGeometry(0.75, 0.18, 0.7), rojo, sillon, 0, 0.6, 0); mk(new THREE.BoxGeometry(0.16, 0.85, 0.7), rojo, sillon, -0.38, 1.05, 0);
+    for (const t of [-1, 1]) mk(new THREE.BoxGeometry(0.6, 0.1, 0.1), rojo, sillon, 0, 0.82, t * 0.36);
+    W.circles.push({ x: x - 1.6, z: ez, r: 0.45, bottom: 0, top: 0.9, stand: true });
+  }
+  addBox(W, x - 2.55, 1.2, z, 0.4, 0.08, 1.6, MSM({ color: 0x8d6e63 }), { collide: false });
+  const botes = [0xff7043, 0x66bb6a, 0x42a5f5, 0xab47bc, 0xffee58];
+  botes.forEach((cl, i) => mk(new THREE.CylinderGeometry(0.07, 0.07, 0.25, 10), MSM({ color: cl, roughness: 0.3 }), W.group, x - 2.55, 1.37, z - 0.6 + i * 0.3));
+  // cabezas de maniquí con los peinados de la tienda
+  const maniqui = MSM({ color: 0xf5e6d3, roughness: 0.6 });
+  ['cresta', 'punta', 'largo', 'coletas', 'trenzas'].forEach((k, i) => {
+    const mz = z - 3.6 + i * 0.3 * 0 + (i - 2) * 0.0, mx = x - 2.1 + i * 0.75, hz = z - 3.7;
+    addBox(W, mx, 0.6, hz, 0.5, 0.8, 0.5, blanco);
+    const h = new THREE.Group(); h.position.set(mx, 1.35, hz); h.rotation.y = 0; W.group.add(h);
+    const cab = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 14), maniqui); cab.scale.y = 1.08; h.add(cab);
+    h.add(hacerPeinado(k, MSM({ color: PELO_BASE, roughness: 0.9 }))); if (k !== 'cresta') { const cq = new THREE.Mesh(new THREE.SphereGeometry(0.218, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), MSM({ color: PELO_BASE, roughness: 0.9 })); cq.position.set(0, 0.03, -0.015); cq.rotation.x = -0.35; h.add(cq); }
+  });
+  const L = new THREE.PointLight(0xfff0f5, 12, 12, 1.6); L.position.set(x, 3.4, z); W.group.add(L);
+  // peluquera con tijeras
+  const npc = makeCharacter({ skin: 0xe0ac69, shirt: 0xec407a, pants: 0x37474f, shoe: 0x222222, hair: 0x6a1b9a }); npc.root.position.set(x + 0.4, 0.2, z + 2.6); npc.root.rotation.y = Math.PI / 2; W.group.add(npc.root);
+  const tij = new THREE.Group(); npc.arms[1].add(tij); tij.position.set(0, -0.68, 0.06); const met = MSM({ color: 0xe0e0e0, metalness: 0.9, roughness: 0.2 });
+  for (const s of [-1, 1]) { const h = mk(new THREE.BoxGeometry(0.02, 0.02, 0.22), met, tij, 0, 0, 0.1); h.rotation.y = s * 0.2; mk(new THREE.TorusGeometry(0.035, 0.01, 6, 12), MSM({ color: 0xff4081 }), tij, s * 0.03, 0, -0.03); }
+  W.updaters.push((dt, t) => { const near = Math.hypot(P.pos.x - (x + 3.2), P.pos.z - z) < 7; animChar(npc, { speed: 0, onGround: true, t, wave: near }, dt); tij.children[0].rotation.y = 0.2 + Math.abs(Math.sin(t * 8)) * 0.25; });
+  W.peluqueria = { x: x + 3.2, z };
+}
+const nearPeluqueria = () => world && world.peluqueria && playing() && Math.hypot(P.pos.x - world.peluqueria.x, P.pos.z - world.peluqueria.z) < 3.2;
+function openPelos() { shopOpen = true; P.zoom = false; renderPelos(); $('pelos').classList.remove('hidden'); for (const k in keys) keys[k] = false; if (document.pointerLockElement) document.exitPointerLock(); }
+function renderPelos() {
+  $('pelosCoins').textContent = save.coins; const precio = rebaja(PRECIO_PEINADO), puesto = save.peinado || 'normal';
+  $('pelosBody').innerHTML = `<div class="invGrid">${Object.entries(PEINADOS).map(([k, d]) => {
+    const tiene = tienePeinado(k);
+    if (d.secreto && !tiene) return `<div class="card"><div class="ic">❓</div><div class="nm">Peinado secreto</div><div class="ds">${d.secreto}</div></div>`;
+    const btn = puesto === k ? `<button disabled>✔ Lo llevas</button>` : tiene ? `<button data-hpon="${k}">💇 Ponérmelo</button>` : `<button data-hbuy="${k}" ${save.coins < precio ? 'disabled' : ''}>🪙 ${precio}</button>`;
+    return `<div class="card ${puesto === k ? 'owned' : ''}"><div class="ic">${d.icono}</div><div class="nm">${d.nombre}</div><div class="ds">${d.ds}</div>${btn}</div>`;
+  }).join('')}</div>`;
+}
+function ponerPeinado(k) { save.peinado = k; persist(); aplicarPeinado(); sfx('magia'); alegria(2, '😎'); renderPelos(); }
+function comprarPeinado(k) {
+  const d = PEINADOS[k], precio = rebaja(PRECIO_PEINADO); if (!d || d.secreto || tienePeinado(k)) return;
+  if (save.coins < precio) { sfx('no'); return; }
+  save.coins -= precio; (save.peinados = save.peinados || {})[k] = true; updateHUD(); sfx('buy'); ponerPeinado(k);
+  showMsg(`💇 ¡Peinado nuevo: ${d.nombre}! Puedes cambiarte de peinado gratis cuando quieras.`, 2600);
+}
+// peinados secretos tirados por el mundo
+function ponerPeloSuelto(W, k, pos, ry = 0) {
+  if (tienePeinado(k)) return;
+  const g = new THREE.Group(); g.position.copy(pos); g.rotation.y = ry; W.group.add(g);
+  if (k === 'caballo') { const cab = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 14), MSM({ color: 0xf5e6d3, roughness: 0.6 })); cab.scale.y = 1.08; g.add(cab); g.scale.setScalar(1.6); }
+  g.add(hacerPeinado(k, MSM({ color: PELO_BASE, roughness: 0.9 })));
+  const brillo = new THREE.Sprite(new THREE.SpriteMaterial({ map: T.dot, color: 0xffe082, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false })); brillo.scale.setScalar(1.2); g.add(brillo);
+  (W.pelosSueltos = W.pelosSueltos || []).push({ k, g, pos: pos.clone() });
+  if (!W.pelosUpd) { W.pelosUpd = true; W.updaters.push((dt, t) => { for (const p of W.pelosSueltos) if (p.g.parent) p.g.rotation.y += dt * 0.8; }); }
+}
+const nearPeloSuelto = () => world && world.pelosSueltos && playing() ? world.pelosSueltos.find(p => p.g.parent && Math.hypot(P.pos.x - p.pos.x, P.pos.z - p.pos.z) < 2 && Math.abs(P.pos.y + 1 - p.pos.y) < 2.5) || null : null;
+function cogerPeloSuelto(p) {
+  if (!p) return; W_remove(p.g); (save.peinados = save.peinados || {})[p.k] = true; save.peinado = p.k; persist(); aplicarPeinado(); sfx('tesoro'); alegria(3, '🤩');
+  showMsg(`${PEINADOS[p.k].icono} ¡Has encontrado un peinado secreto: ${PEINADOS[p.k].nombre}!<br><span style="font-size:18px">Te lo has puesto. En la peluquería del árbol puedes cambiarte de peinado.</span>`, 3500);
+}
+function W_remove(o) { if (o.parent) o.parent.remove(o); }
+
 // ----- usar los objetos -----
 const monCY = (m) => (m.def.water || m.def.fly) ? m.y : m.y + m.def.h * 0.5;
 function aimDir() { const p = (fp || P.zoom) ? pitch : 0; return V3(-Math.sin(yaw) * Math.cos(p), -Math.sin(p), -Math.cos(yaw) * Math.cos(p)); }
@@ -4124,6 +4297,7 @@ function estrMina(W, K, y0, M, s) {
   K.luz(0, y0 + 2.6, -4.5, 0xffb060, 10, 9);
   signBoard(W, 'MINA', ...K.at(0, y0 + 4.25, 0.1).toArray(), K.rotY, 'pico').scale.setScalar(0.55);
   K.cofre(0, y0, -11.2);
+  ponerPeloSuelto(W, 'casco', K.at(-1.1, y0 + 0.02, -7.5), K.rotY);
   if (toolCount('pico') <= 0 && !(W.items || []).some(i => i.tool === 'pico')) { const g = makeTool('pico'); g.scale.setScalar(2.2); const p = K.at(1.1, y0 + 0.08, -9.2); g.position.copy(p); g.rotation.set(0, K.rotY + 0.6, Math.PI / 2); W.group.add(g); W.items.push({ kind: 'tool', tool: 'pico', cant: 1, mesh: g, pos: V3(p.x, y0, p.z), base: g.position.y }); }
   else { const pg = K.mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.6, 8), M.madera, 1.6, y0 + 0.8, -10); pg.rotation.z = 0.25; pg.rotation.order = 'YXZ'; K.mesh(new THREE.BoxGeometry(1.0, 0.14, 0.14), M.metal, 1.4, y0 + 1.55, -10); }
   if (s.lava) puenteEstr(K, 1.5, y0, RB); else escalonesEstr(K, -2.2, 2.2, 1.5, y0, RB);
@@ -6550,6 +6724,8 @@ $('vehClose').onclick = () => closeShop();
 $('veh').addEventListener('click', (e) => { const d = e.target.dataset || {}; if (d.vbuy) comprarVeh(d.vbuy); });
 $('pets').addEventListener('click', (e) => { const d = e.target.dataset || {}; if (d.pbuy) comprarMascota(d.pbuy); else if (d.pusa) elegirMascota(d.pusa, true); else if (d.pdej) elegirMascota(d.pdej, false); });
 $('petsClose').onclick = closeShop;
+$('pelosClose').onclick = closeShop;
+$('pelos').addEventListener('click', (e) => { const d = e.target.dataset || {}; if (d.hbuy) comprarPeinado(d.hbuy); else if (d.hpon) ponerPeinado(d.hpon); });
 // secretos que se abren picando
 function picarSecreto() {
   const W = world; let best = null, bd = 3.4;
@@ -6836,6 +7012,7 @@ function buildBunker(W) {
     const L = new THREE.PointLight(col === 'blanco' ? 0xffffff : 0xb0b8ff, 10, 6, 2); L.position.set(x, 3, 2); W.group.add(L);
   });
   W.reyes = [{ col: 'blanco', x: -2.2, z: 1 }, { col: 'negro', x: 2.2, z: 1 }];
+  if (!tienePeinado('caballo')) { addBox(W, 0, 0.75, 1, 0.9, 0.9, 0.9, blanco); ponerPeloSuelto(W, 'caballo', V3(0, 1.65, 1)); }
   if (!save.camisetaCaballo) { save.camisetaCaballo = true; persist(); applyEquip(); setTimeout(() => { if (world === W) { showMsg('👕 ¡Has desbloqueado un dibujo de caballo de ajedrez en tu camiseta!', 3500); alegria(2, '🤩'); } }, 3800); }
   W.updaters.push((dt, t) => colores.forEach((A, i) => { A.g.rotation.y = t * 0.8 + i * Math.PI; A.g.position.y = 1.3 + Math.abs(Math.sin(t * 2 + i)) * 0.12; }));
   const cartel = textSprite('LOS REYES', { h: 0.7, bg: 'rgba(20,20,25,0.85)', color: '#ffd54f' }); cartel.position.set(0, 4.6, 1); W.group.add(cartel);
@@ -7493,7 +7670,7 @@ const playing = () => started && !shopOpen && (locked || noLock) && !transitioni
 window.addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   const c = (e.code === 'ShiftLeft' || e.code === 'ShiftRight') ? 'Shift' : e.code;
-  if (c === 'KeyE' && !e.repeat && started) { if (shopOpen) closeShop(); else if (nearShop()) openShop(); else if (nearForge()) openForge(); else if (nearDuckMachine()) buyDuck(); else if (nearMisiones()) openMisiones(); else if (nearMagia()) openMagia(); else if (nearRuleta()) girarRuleta(); else if (nearErrante()) openErrante(); else if (nearNomos()) openNomos(); else if (nearVeh()) openVeh(); else if (nearPets()) openPets(); else if (nearPilarTotem()) ponerTotem(); else if (nearMansionCosa()) usarMansionCosa(); else if (nearGolf()) usarGolf(); else if (nearRey()) elegirRey(nearRey()); else if (nearTemploCosa()) usarTemploCosa(); else if (nearYetiBot()) usarYetiBot(); else if (nearEnergiaHielo()) cogerEnergiaHielo(); else if (nearPilarPlanta()) ponerPlanta(); else if (nearTiendaMin()) venderMinerales(); else if (nearNPC()) hablarNPC(); else if (nearAltar()) revivirJefe(); else if (nearCasa()) usarCasa(); else if (playing()) { const tr = nearestTrap(), pp = nearestProp(); if (tr) pickTrap(tr); else if (pp) (pp.kind === 'tool' ? pickTool(pp) : pickProp(pp)); } return; }
+  if (c === 'KeyE' && !e.repeat && started) { if (shopOpen) closeShop(); else if (nearShop()) openShop(); else if (nearForge()) openForge(); else if (nearDuckMachine()) buyDuck(); else if (nearMisiones()) openMisiones(); else if (nearMagia()) openMagia(); else if (nearRuleta()) girarRuleta(); else if (nearErrante()) openErrante(); else if (nearNomos()) openNomos(); else if (nearVeh()) openVeh(); else if (nearPets()) openPets(); else if (nearPeluqueria()) openPelos(); else if (nearPeloSuelto()) cogerPeloSuelto(nearPeloSuelto()); else if (nearPilarTotem()) ponerTotem(); else if (nearMansionCosa()) usarMansionCosa(); else if (nearGolf()) usarGolf(); else if (nearRey()) elegirRey(nearRey()); else if (nearTemploCosa()) usarTemploCosa(); else if (nearYetiBot()) usarYetiBot(); else if (nearEnergiaHielo()) cogerEnergiaHielo(); else if (nearPilarPlanta()) ponerPlanta(); else if (nearTiendaMin()) venderMinerales(); else if (nearNPC()) hablarNPC(); else if (nearAltar()) revivirJefe(); else if (nearCasa()) usarCasa(); else if (playing()) { const tr = nearestTrap(), pp = nearestProp(); if (tr) pickTrap(tr); else if (pp) (pp.kind === 'tool' ? pickTool(pp) : pickProp(pp)); } return; }
   if (/^Digit[0-9]$/.test(c) && !e.repeat && cambiando && !$('inv').classList.contains('hidden')) { // poner el objeto elegido en ese número
     const n = +c[5], pos = n === 0 ? 9 : n - 1, bar = barraNum();
     if (bar[pos] && bar[pos] !== cambiando) { cambiarSitio(cambiando, bar[pos]); sfx('buy'); } else if (!bar[pos]) { const b2 = bar.filter(k => k !== cambiando); b2.push(cambiando); save.barra = b2; persist(); sfx('buy'); }
@@ -7611,7 +7788,7 @@ $('sellBox').addEventListener('click', (e) => {
   persist(); sfx('coin'); renderShop(); updateHUD();
 });
 function openShop() { shopOpen = true; renderShop(); $('shop').classList.remove('hidden'); for (const k in keys) keys[k] = false; if (document.pointerLockElement) document.exitPointerLock(); }
-function closeShop() { shopOpen = false; $('shop').classList.add('hidden'); $('forge').classList.add('hidden'); $('inv').classList.add('hidden'); $('mis').classList.add('hidden'); $('magia').classList.add('hidden'); $('errante').classList.add('hidden'); $('nomos').classList.add('hidden'); $('veh').classList.add('hidden'); $('pets').classList.add('hidden'); $('diario').classList.add('hidden'); if ($('espacio')) $('espacio').classList.add('hidden'); espacioOn = false; if (!noLock) requestLock(); }
+function closeShop() { shopOpen = false; $('shop').classList.add('hidden'); $('forge').classList.add('hidden'); $('inv').classList.add('hidden'); $('mis').classList.add('hidden'); $('magia').classList.add('hidden'); $('errante').classList.add('hidden'); $('nomos').classList.add('hidden'); $('veh').classList.add('hidden'); $('pets').classList.add('hidden'); $('pelos').classList.add('hidden'); $('diario').classList.add('hidden'); if ($('espacio')) $('espacio').classList.add('hidden'); espacioOn = false; if (!noLock) requestLock(); }
 $('shopClose').onclick = closeShop;
 $('forgeClose').onclick = closeShop;
 function openForge() { shopOpen = true; renderForge(); $('forge').classList.remove('hidden'); for (const k in keys) keys[k] = false; if (document.pointerLockElement) document.exitPointerLock(); }
@@ -7738,6 +7915,8 @@ function updateDynamicHUD() {
   else if (nearTiendaMin() && !shopOpen) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para vender todos tus minerales ⛏️💎'; }
   else if (nearPilarTotem() && !shopOpen && !cine) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para poner el tótem de arcilla 🗿 encima del pilar del desierto'; }
   else if (nearVeh() && !shopOpen) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para abrir la tienda de vehículos 🚗'; }
+  else if (nearPeluqueria() && !shopOpen) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para entrar en la peluquería 💇'; }
+  else if (nearPeloSuelto() && !shopOpen) { pr.style.display = 'block'; pr.innerHTML = `Pulsa <kbd>E</kbd> para coger el peinado secreto ${PEINADOS[nearPeloSuelto().k].icono}`; }
   else if (nearPets() && !shopOpen) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para abrir la tienda de mascotas 🐾'; }
   else if (nearNomos() && !shopOpen) { pr.style.display = 'block'; pr.innerHTML = 'Pulsa <kbd>E</kbd> para ver la tienda de los nomos 🔥'; }
   else if (nearNPC() && !shopOpen) { const o = nearNPC(), D = NPCS[o.id]; pr.style.display = 'block'; pr.innerHTML = npcMis ? `Pulsa <kbd>E</kbd> para hablar con el ${D.nombre.toLowerCase()} ${D.icono}` : (npcOferta && npcOferta.id === o.id && npcOferta.quiere) ? `Pulsa <kbd>E</kbd> para aceptar la misión ${D.icono}` : `Pulsa <kbd>E</kbd> para hablar con el ${D.nombre.toLowerCase()} ${D.icono} (tiene una misión)`; }
@@ -8313,6 +8492,25 @@ if (dbg && params.get('cara')) { // &cara=frio|calor|sol|aire|feliz|dolor|enfado
   const c = params.get('cara'); started = true; fp = false; yaw = P.facing + 0 ; camDist = 2.6; pitch = 0.05;
   const f = () => { if (c === 'feliz') P.felizT = 5; if (c === 'dolor') P.lastHurt = gameT; if (c === 'enfado') P.swing = 0.5; if (c === 'triste') P.hp = 10; if (c === 'aire') { P.o2 = 0.6; P.pos.set(50, world.water - 2.6, 0); P.vel.set(0, 0, 0); } };
   const orig = updateEmociones; setInterval(f, 30); f();
+}
+if (dbg && params.get('peinadostest')) { // peluquería y peinados
+  const r = [], W = world; noLock = true; started = true;
+  if (W.key === 'hub') {
+    save.coins = 200; save.peinados = {}; save.peinado = 'normal'; save.mascotas = {};
+    P.pos.set(W.peluqueria.x, 0, W.peluqueria.z); r.push('cerca=' + nearPeluqueria()); openPelos();
+    for (const k in PEINADOS) document.querySelector(`[data-hbuy="${k}"]`)?.click();
+    r.push('comprados=' + Object.keys(save.peinados).length + ' monedas=' + save.coins + ' (esperado ' + (200 - 7 * 18) + ')');
+    r.push('secretosEnTienda=' + document.querySelectorAll('#pelosBody .card .ic').length + ' ocultos=' + [...document.querySelectorAll('#pelosBody .nm')].filter(e => e.textContent === 'Peinado secreto').length);
+    document.querySelector('[data-hpon="cresta"]')?.click(); r.push('puesto=' + save.peinado + ' peloBase=' + hero.peloG.visible);
+    document.querySelector('[data-hpon="rubio"]')?.click(); r.push('rubio color=' + hero.hairM.color.getHexString() + ' peloBase=' + hero.peloG.visible);
+    closeShop();
+    const ver = params.get('ponpeinado'); if (ver) { save.peinados[ver] = true; save.peinado = ver; aplicarPeinado(); }
+  } else {
+    save.peinados = {}; r.push('sueltos=' + (W.pelosSueltos || []).map(p => p.k).join(','));
+    const p = (W.pelosSueltos || [])[0];
+    if (p) { P.pos.set(p.pos.x + 1, p.pos.y - 1, p.pos.z); const n = nearPeloSuelto(); r.push('cerca=' + (n && n.k)); cogerPeloSuelto(n); r.push('tiene=' + tienePeinado(p.k) + ' puesto=' + save.peinado); }
+  }
+  document.title = r.join(' | ');
 }
 if (dbg && params.get('heroe')) { // foto del personaje: &heroe=cara|andar|agachar|saltar &dist=&giro=&alto=
   const h = params.get('heroe'); started = true; fp = false; noLock = true;
